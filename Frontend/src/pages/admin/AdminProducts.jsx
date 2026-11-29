@@ -17,7 +17,6 @@ import {
   FaTimes,
   FaExclamationTriangle,
   FaSync,
-  FaClock,
   FaSave,
   FaUpload
 } from 'react-icons/fa';
@@ -66,7 +65,6 @@ function AdminProducts() {
   const [stats, setStats] = useState({
     total: 0,
     published: 0,
-    pending: 0,
     outOfStock: 0
   });
 
@@ -96,7 +94,7 @@ function AdminProducts() {
       if (productsData.length === 0) {
         // Show empty state instead of mock data
         setProducts([]);
-        setStats({ total: 0, published: 0, pending: 0, outOfStock: 0 });
+        setStats({ total: 0, published: 0, outOfStock: 0 });
         if (showToast) toast('No products found', { icon: '📦' });
       } else {
         setProducts(productsData);
@@ -104,10 +102,9 @@ function AdminProducts() {
         const calculatedStats = productsData.reduce((acc, product) => {
           acc.total++;
           if (product.status === 'published') acc.published++;
-          if (product.status === 'pending') acc.pending++;
           if (product.stock_quantity === 0) acc.outOfStock++;
           return acc;
-        }, { total: 0, published: 0, pending: 0, outOfStock: 0 });
+        }, { total: 0, published: 0, outOfStock: 0 });
         setStats(calculatedStats);
       }
 
@@ -118,7 +115,7 @@ function AdminProducts() {
       setError('Failed to load products');
       // Show empty state instead of mock data
       setProducts([]);
-      setStats({ total: 0, published: 0, pending: 0, outOfStock: 0 });
+      setStats({ total: 0, published: 0, outOfStock: 0 });
     } finally {
       setRefreshing(false);
     }
@@ -216,7 +213,6 @@ function AdminProducts() {
         setStats({
           total: stats.total + 1,
           published: formData.published ? stats.published + 1 : stats.published,
-          pending: stats.pending,
           outOfStock: (parseInt(formData.stock_quantity) || 0) === 0 ? stats.outOfStock + 1 : stats.outOfStock
         });
         toast.success('Product added (demo mode)');
@@ -297,10 +293,9 @@ function AdminProducts() {
       const newStats = updatedProducts.reduce((acc, product) => {
         acc.total++;
         if (product.status === 'published') acc.published++;
-        if (product.status === 'pending') acc.pending++;
         if (product.stock_quantity === 0) acc.outOfStock++;
         return acc;
-      }, { total: 0, published: 0, pending: 0, outOfStock: 0 });
+      }, { total: 0, published: 0, outOfStock: 0 });
       setStats(newStats);
     } catch (error) {
       console.error('Status update error:', error);
@@ -368,7 +363,7 @@ function AdminProducts() {
 
       {/* Stats Cards */}
       <Row className="g-4 mb-4">
-        <Col md={3}>
+        <Col md={4}>
           <Card className="border-0 shadow-sm">
             <Card.Body>
               <div className="d-flex align-items-center">
@@ -383,7 +378,7 @@ function AdminProducts() {
             </Card.Body>
           </Card>
         </Col>
-        <Col md={3}>
+        <Col md={4}>
           <Card className="border-0 shadow-sm">
             <Card.Body>
               <div className="d-flex align-items-center">
@@ -398,22 +393,7 @@ function AdminProducts() {
             </Card.Body>
           </Card>
         </Col>
-        <Col md={3}>
-          <Card className="border-0 shadow-sm">
-            <Card.Body>
-              <div className="d-flex align-items-center">
-                <div className="bg-warning bg-opacity-10 p-3 rounded-circle me-3">
-                  <FaClock className="text-warning" />
-                </div>
-                <div>
-                  <h6 className="text-muted mb-1">Pending</h6>
-                  <h3 className="mb-0">{stats.pending || 0}</h3>
-                </div>
-              </div>
-            </Card.Body>
-          </Card>
-        </Col>
-        <Col md={3}>
+        <Col md={4}>
           <Card className="border-0 shadow-sm">
             <Card.Body>
               <div className="d-flex align-items-center">
@@ -465,7 +445,6 @@ function AdminProducts() {
               >
                 <option value="all">All Status</option>
                 <option value="published">Published</option>
-                <option value="pending">Pending</option>
                 <option value="draft">Draft</option>
               </Form.Select>
             </Col>
@@ -535,12 +514,11 @@ function AdminProducts() {
                     <td>
                       <Form.Select
                         size="sm"
-                        value={product.status || 'pending'}
+                        value={product.status === 'published' || product.published ? 'published' : 'draft'}
                         onChange={(e) => handleStatusChange(product.id, e.target.value)}
                         style={{ width: '110px' }}
                       >
                         <option value="published">Published</option>
-                        <option value="pending">Pending</option>
                         <option value="draft">Draft</option>
                       </Form.Select>
                     </td>

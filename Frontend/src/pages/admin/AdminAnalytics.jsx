@@ -22,7 +22,7 @@ function AdminAnalytics() {
     summary: {
       users: { total: 0, new: 0, growth: 0 },
       vendors: { total: 0, pending: 0 },
-      products: { total: 0, pending: 0 },
+      products: { total: 0 },
       orders: { total: 0, pending: 0 },
       revenue: { total: 0, growth: 0 }
     },
@@ -60,8 +60,7 @@ function AdminAnalytics() {
             pending: apiData.summary?.vendors?.pending ?? 0
           },
           products: {
-            total: apiData.summary?.products?.total ?? 0,
-            pending: apiData.summary?.products?.pending ?? 0
+            total: apiData.summary?.products?.total ?? 0
           },
           orders: {
             total: apiData.summary?.orders?.total ?? 0,
@@ -185,7 +184,6 @@ function AdminAnalytics() {
                   <div>
                     <h6 className="text-muted mb-1">Total Products</h6>
                     <h4 className="mb-0">{formatNumber(analytics.summary?.products?.total)}</h4>
-                    <small className="text-warning">{analytics.summary?.products?.pending || 0} pending</small>
                   </div>
                   <div className="bg-info bg-opacity-10 p-3 rounded-circle">
                     <FaBox className="text-info" size={24} />

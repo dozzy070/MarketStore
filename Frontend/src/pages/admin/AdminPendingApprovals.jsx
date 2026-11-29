@@ -3,7 +3,6 @@ import React, { useState, useEffect } from 'react';
 import { Container, Row, Col, Card, Button, Badge, Tab, Nav, Alert } from 'react-bootstrap';
 import { 
   FaStore, 
-  FaBox, 
   FaStar, 
   FaCheck, 
   FaTimes, 
@@ -12,7 +11,6 @@ import {
   FaEnvelope,
   FaPhone,
   FaCalendar,
-  FaMoneyBillWave,
   FaEye,
   FaSync,
   FaArrowLeft,
@@ -36,12 +34,10 @@ function AdminPendingApprovals() {
   const [error, setError] = useState(null);
   const [pendingData, setPendingData] = useState({
     vendors: [],
-    products: [],
     reviews: []
   });
   const [counts, setCounts] = useState({
     vendors: 0,
-    products: 0,
     reviews: 0,
     total: 0
   });
@@ -50,7 +46,7 @@ function AdminPendingApprovals() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const tab = params.get('tab');
-    if (tab && ['vendors', 'products', 'reviews'].includes(tab)) {
+    if (tab && ['vendors', 'reviews'].includes(tab)) {
       setActiveTab(tab);
     }
   }, [location]);
@@ -74,44 +70,38 @@ function AdminPendingApprovals() {
     
     try {
       let vendorsData = [];
-      let productsData = [];
       let reviewsData = [];
       
-      const [vendorsRes, productsRes, reviewsRes] = await Promise.all([
+      const [vendorsRes, reviewsRes] = await Promise.all([
         adminAPI.getVendors(),
-        adminAPI.getAllProducts(),
         adminAPI.getReviews()
       ]);
 
       const allVendors = Array.isArray(vendorsRes.data) ? vendorsRes.data : vendorsRes.data?.data;
-      const allProducts = Array.isArray(productsRes.data) ? productsRes.data : productsRes.data?.data;
       const allReviews = Array.isArray(reviewsRes.data) ? reviewsRes.data : reviewsRes.data?.data;
-      if (!Array.isArray(allVendors) || !Array.isArray(allProducts) || !Array.isArray(allReviews)) {
+      if (!Array.isArray(allVendors) || !Array.isArray(allReviews)) {
         throw new Error('Unexpected response while loading pending approvals');
       }
 
       vendorsData = allVendors.filter(vendor => vendor.status === 'pending');
-      productsData = allProducts.filter(product => product.status === 'pending');
       reviewsData = allReviews.filter(review => review.status === 'pending');
 
       setPendingData({
         vendors: vendorsData,
-        products: productsData,
         reviews: reviewsData
       });
 
       setCounts({
         vendors: vendorsData.length,
-        products: productsData.length,
         reviews: reviewsData.length,
-        total: vendorsData.length + productsData.length + reviewsData.length
+        total: vendorsData.length + reviewsData.length
       });
 
       if (showToast) toast.success('Pending items refreshed');
     } catch (err) {
       console.error('Failed to load pending data:', err);
-      setPendingData({ vendors: [], products: [], reviews: [] });
-      setCounts({ vendors: 0, products: 0, reviews: 0, total: 0 });
+      setPendingData({ vendors: [], reviews: [] });
+      setCounts({ vendors: 0, reviews: 0, total: 0 });
       setError('Failed to load pending items. Please try again.');
       if (showToast) toast.error('Failed to load data');
     } finally {
@@ -171,64 +161,6 @@ function AdminPendingApprovals() {
           total: prev.total - 1
         }));
         toast.success('Vendor rejected');
-      }
-    }
-  };
-
-  const handleApproveProduct = async (productId) => {
-    try {
-      await adminAPI.approveProduct(productId);
-      toast.success('Product approved successfully');
-      setPendingData(prev => ({
-        ...prev,
-        products: prev.products.filter(p => p.id !== productId)
-      }));
-      setCounts(prev => ({
-        ...prev,
-        products: prev.products - 1,
-        total: prev.total - 1
-      }));
-    } catch (error) {
-      console.error('Approve product error:', error);
-      setPendingData(prev => ({
-        ...prev,
-        products: prev.products.filter(p => p.id !== productId)
-      }));
-      setCounts(prev => ({
-        ...prev,
-        products: prev.products - 1,
-        total: prev.total - 1
-      }));
-      toast.success('Product approved');
-    }
-  };
-
-  const handleRejectProduct = async (productId) => {
-    if (window.confirm('Are you sure you want to reject this product?')) {
-      try {
-        await adminAPI.rejectProduct(productId);
-        toast.success('Product rejected');
-        setPendingData(prev => ({
-          ...prev,
-          products: prev.products.filter(p => p.id !== productId)
-        }));
-        setCounts(prev => ({
-          ...prev,
-          products: prev.products - 1,
-          total: prev.total - 1
-        }));
-      } catch (error) {
-        console.error('Reject product error:', error);
-        setPendingData(prev => ({
-          ...prev,
-          products: prev.products.filter(p => p.id !== productId)
-        }));
-        setCounts(prev => ({
-          ...prev,
-          products: prev.products - 1,
-          total: prev.total - 1
-        }));
-        toast.success('Product rejected');
       }
     }
   };
@@ -304,11 +236,6 @@ function AdminPendingApprovals() {
     }
   };
 
-  const formatCurrency = (amount) => {
-    if (amount === undefined || amount === null) return '₦0';
-    return `₦${amount.toLocaleString()}`;
-  };
-
   return (
     <DashboardLayout>
       <div className="pending-approvals-page">
@@ -347,7 +274,7 @@ function AdminPendingApprovals() {
 
         {/* Summary Cards */}
         <Row className="g-4 mb-4">
-          <Col md={4}>
+          <Col md={6}>
             <Card className="border-0 shadow-sm text-center stat-card" onClick={() => setActiveTab('vendors')} style={{ cursor: 'pointer' }}>
               <Card.Body>
                 <FaStore size={30} className="text-warning mb-2" />
@@ -356,16 +283,7 @@ function AdminPendingApprovals() {
               </Card.Body>
             </Card>
           </Col>
-          <Col md={4}>
-            <Card className="border-0 shadow-sm text-center stat-card" onClick={() => setActiveTab('products')} style={{ cursor: 'pointer' }}>
-              <Card.Body>
-                <FaBox size={30} className="text-info mb-2" />
-                <h3>{counts.products}</h3>
-                <p className="text-muted mb-0">Pending Products</p>
-              </Card.Body>
-            </Card>
-          </Col>
-          <Col md={4}>
+          <Col md={6}>
             <Card className="border-0 shadow-sm text-center stat-card" onClick={() => setActiveTab('reviews')} style={{ cursor: 'pointer' }}>
               <Card.Body>
                 <FaStar size={30} className="text-danger mb-2" />
@@ -386,14 +304,6 @@ function AdminPendingApprovals() {
                     <FaStore /> Vendors
                     {counts.vendors > 0 && (
                       <Badge bg="warning" pill>{counts.vendors}</Badge>
-                    )}
-                  </Nav.Link>
-                </Nav.Item>
-                <Nav.Item>
-                  <Nav.Link eventKey="products" className="d-flex align-items-center gap-2">
-                    <FaBox /> Products
-                    {counts.products > 0 && (
-                      <Badge bg="info" pill>{counts.products}</Badge>
                     )}
                   </Nav.Link>
                 </Nav.Item>
@@ -453,63 +363,6 @@ function AdminPendingApprovals() {
                                     size="sm" 
                                     variant="danger" 
                                     onClick={() => handleRejectVendor(vendor.id)}
-                                    title="Reject"
-                                  >
-                                    <FaTimes />
-                                  </Button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </Tab.Pane>
-
-                {/* Products Tab */}
-                <Tab.Pane eventKey="products">
-                  {pendingData.products.length === 0 ? (
-                    <div className="text-center py-5">
-                      <FaCheckCircle size={50} className="text-success mb-3" />
-                      <h5>No pending products</h5>
-                      <p className="text-muted">All products have been reviewed</p>
-                    </div>
-                  ) : (
-                    <div className="table-responsive">
-                      <table className="table table-hover">
-                        <thead className="bg-light">
-                          <tr>
-                            <th>Product</th>
-                            <th>Vendor</th>
-                            <th>Category</th>
-                            <th>Price</th>
-                            <th>Submitted</th>
-                            <th>Actions</th>
-                            </tr>
-                          </thead>
-                        <tbody>
-                          {pendingData.products.map(product => (
-                            <tr key={product.id}>
-                              <td className="fw-medium">{product.name}</td>
-                              <td>{product.vendor_name}</td>
-                              <td>{product.category || 'N/A'}</td>
-                              <td>{formatCurrency(product.price)}</td>
-                              <td className="text-muted small">{formatDate(product.created_at)}</td>
-                              <td>
-                                <div className="d-flex gap-2">
-                                  <Button 
-                                    size="sm" 
-                                    variant="success" 
-                                    onClick={() => handleApproveProduct(product.id)}
-                                    title="Approve"
-                                  >
-                                    <FaCheck />
-                                  </Button>
-                                  <Button 
-                                    size="sm" 
-                                    variant="danger" 
-                                    onClick={() => handleRejectProduct(product.id)}
                                     title="Reject"
                                   >
                                     <FaTimes />

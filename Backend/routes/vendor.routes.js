@@ -516,12 +516,12 @@ router.post('/products', (req, res, next) => {
       req.user.id,
       stockQuantity,
       published,
-      published ? 'pending' : 'draft'
+      published ? 'published' : 'draft'
     ]);
 
     res.status(201).json({
       success: true,
-      message: published ? 'Product submitted for approval' : 'Product saved as a draft',
+      message: published ? 'Product published successfully' : 'Product saved as a draft',
       product: result.rows[0]
     });
   } catch (error) {

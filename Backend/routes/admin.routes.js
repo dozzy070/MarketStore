@@ -562,86 +562,9 @@ router.get('/products', async (req, res) => {
   }
 });
 
-// Get pending products count
+// Product publishing is handled by vendors, so this legacy count stays at zero.
 router.get('/products/pending/count', async (req, res) => {
-  const client = await pool.connect();
-  try {
-    let count = 0;
-    
-    const tableExists = await client.query(`
-      SELECT EXISTS (
-        SELECT FROM information_schema.tables 
-        WHERE table_name = 'products'
-      );
-    `);
-    
-    if (tableExists.rows[0].exists) {
-      const hasStatus = await client.query(`
-        SELECT EXISTS (
-          SELECT FROM information_schema.columns 
-          WHERE table_name = 'products' AND column_name = 'status'
-        );
-      `);
-      
-      if (hasStatus.rows[0].exists) {
-        const result = await client.query(
-          `SELECT COUNT(*) as count FROM products WHERE status = 'pending'`
-        );
-        count = parseInt(result.rows[0]?.count || 0);
-      } else {
-        const hasPublished = await client.query(`
-          SELECT EXISTS (
-            SELECT FROM information_schema.columns 
-            WHERE table_name = 'products' AND column_name = 'published'
-          );
-        `);
-        
-        if (hasPublished.rows[0].exists) {
-          const result = await client.query(
-            `SELECT COUNT(*) as count FROM products WHERE published = false`
-          );
-          count = parseInt(result.rows[0]?.count || 0);
-        }
-      }
-    }
-    
-    res.json({ success: true, count });
-  } catch (error) {
-    console.error('Error fetching pending products count:', error);
-    res.json({ success: true, count: 0 });
-  } finally {
-    client.release();
-  }
-});
-
-// Approve product
-router.put('/products/:id/approve', async (req, res) => {
-  const client = await pool.connect();
-  const { id } = req.params;
-  
-  try {
-    const result = await client.query(`
-      UPDATE products 
-      SET status = 'published', published = true, updated_at = NOW()
-      WHERE id = $1 
-      RETURNING *
-    `, [id]);
-    
-    if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Product not found' });
-    }
-    
-    res.json({
-      success: true,
-      message: 'Product approved successfully',
-      product: result.rows[0]
-    });
-  } catch (error) {
-    console.error('❌ Error approving product:', error);
-    res.status(500).json({ success: false, message: 'Failed to approve product' });
-  } finally {
-    client.release();
-  }
+  res.json({ success: true, count: 0 });
 });
 
 // Delete product
@@ -964,26 +887,6 @@ router.get('/analytics', async (req, res) => {
         AND COALESCE(va.status, 'pending') = 'pending'
     `);
     const totalProducts = await client.query("SELECT COUNT(*) FROM products");
-    const productStatusColumn = await client.query(`
-      SELECT EXISTS (
-        SELECT 1 FROM information_schema.columns
-        WHERE table_schema = current_schema() AND table_name = 'products' AND column_name = 'status'
-      ) AS exists
-    `);
-    const productPublishedColumn = await client.query(`
-      SELECT EXISTS (
-        SELECT 1 FROM information_schema.columns
-        WHERE table_schema = current_schema() AND table_name = 'products' AND column_name = 'published'
-      ) AS exists
-    `);
-    let pendingProducts = 0;
-    if (productStatusColumn.rows[0].exists) {
-      const result = await client.query("SELECT COUNT(*) FROM products WHERE status = 'pending'");
-      pendingProducts = parseInt(result.rows[0].count, 10);
-    } else if (productPublishedColumn.rows[0].exists) {
-      const result = await client.query('SELECT COUNT(*) FROM products WHERE published = false');
-      pendingProducts = parseInt(result.rows[0].count, 10);
-    }
     const totalOrders = await client.query("SELECT COUNT(*) FROM orders");
     const pendingOrders = await client.query("SELECT COUNT(*) FROM orders WHERE status = 'pending'");
     const currentRevenue = await client.query(
@@ -1075,8 +978,7 @@ router.get('/analytics', async (req, res) => {
             pending: parseInt(pendingVendors.rows[0].count)
           },
           products: {
-            total: parseInt(totalProducts.rows[0].count),
-            pending: pendingProducts
+            total: parseInt(totalProducts.rows[0].count)
           },
           orders: {
             total: parseInt(totalOrders.rows[0].count),

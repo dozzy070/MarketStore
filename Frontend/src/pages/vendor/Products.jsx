@@ -35,7 +35,6 @@ function Products() {
   const [stats, setStats] = useState({
     total: 0,
     published: 0,
-    pending: 0,
     draft: 0,
     outOfStock: 0
   });
@@ -66,9 +65,8 @@ function Products() {
 
       setStats({
         total: productsArray.length,
-        published: productsArray.filter(p => p?.status === 'published').length,
-        pending: productsArray.filter(p => p?.status === 'pending').length,
-        draft: productsArray.filter(p => p?.status === 'draft' || (!p?.published && p?.status !== 'pending')).length,
+        published: productsArray.filter(p => p?.published).length,
+        draft: productsArray.filter(p => !p?.published).length,
         outOfStock: productsArray.filter(p => (p?.stock_quantity || 0) === 0).length
       });
 
@@ -90,9 +88,8 @@ function Products() {
       
       setStats({
         total: updatedProducts.length,
-        published: updatedProducts.filter(p => p?.status === 'published').length,
-        pending: updatedProducts.filter(p => p?.status === 'pending').length,
-        draft: updatedProducts.filter(p => p?.status === 'draft' || (!p?.published && p?.status !== 'pending')).length,
+        published: updatedProducts.filter(p => p?.published).length,
+        draft: updatedProducts.filter(p => !p?.published).length,
         outOfStock: updatedProducts.filter(p => (p?.stock_quantity || 0) === 0).length
       });
       
@@ -141,10 +138,8 @@ function Products() {
 
     if (filter === 'published') {
       filtered = filtered.filter(p => p?.status === 'published');
-    } else if (filter === 'pending') {
-      filtered = filtered.filter(p => p?.status === 'pending');
     } else if (filter === 'draft') {
-      filtered = filtered.filter(p => p?.status === 'draft' || (!p?.published && p?.status !== 'pending'));
+      filtered = filtered.filter(p => !p?.published);
     } else if (filter === 'out') {
       filtered = filtered.filter(p => (p?.stock_quantity || 0) === 0);
     } else if (filter === 'lowstock') {
@@ -177,11 +172,6 @@ function Products() {
           <h4 className="mb-1">Products</h4>
           <p className="text-muted mb-0">
             {filteredProducts.length} products found
-            {stats.pending > 0 && (
-              <Badge bg="warning" text="dark" className="ms-2">
-                {stats.pending} awaiting approval
-              </Badge>
-            )}
           </p>
         </div>
         <Link to="/vendor/products/add">
@@ -293,7 +283,6 @@ function Products() {
               >
                 <option value="all">All Products</option>
                 <option value="published">Published</option>
-                <option value="pending">Pending Approval</option>
                 <option value="draft">Draft</option>
                 <option value="lowstock">Low Stock</option>
                 <option value="out">Out of Stock</option>
@@ -338,7 +327,7 @@ function Products() {
                         />
                         <div>
                           <div className="fw-medium">{product.name}</div>
-                          <small className="text-muted">ID: {product.id?.slice(0, 8)}</small>
+                          <small className="text-muted">ID: {String(product.id).slice(0, 8)}</small>
                         </div>
                       </div>
                     </td>
@@ -350,14 +339,8 @@ function Products() {
                       </Badge>
                     </td>
                     <td>
-                      <Badge bg={
-                        product.status === 'published' ? 'success' :
-                          product.status === 'pending' ? 'warning' :
-                            product.status === 'rejected' ? 'danger' : 'secondary'
-                      } text={product.status === 'pending' ? 'dark' : undefined}>
-                        {product.status === 'published' ? 'Published' :
-                          product.status === 'pending' ? 'Pending approval' :
-                            product.status === 'rejected' ? 'Rejected' : 'Draft'}
+                      <Badge bg={product.published ? 'success' : 'secondary'}>
+                        {product.published ? 'Published' : 'Draft'}
                       </Badge>
                     </td>
                     <td>
@@ -452,14 +435,8 @@ function Products() {
                     <tr>
                       <td><strong>Status:</strong></td>
                       <td>
-                        <Badge bg={
-                          selectedProduct.status === 'published' ? 'success' :
-                            selectedProduct.status === 'pending' ? 'warning' :
-                              selectedProduct.status === 'rejected' ? 'danger' : 'secondary'
-                        } text={selectedProduct.status === 'pending' ? 'dark' : undefined}>
-                          {selectedProduct.status === 'published' ? 'Published' :
-                            selectedProduct.status === 'pending' ? 'Pending approval' :
-                              selectedProduct.status === 'rejected' ? 'Rejected' : 'Draft'}
+                        <Badge bg={selectedProduct.published ? 'success' : 'secondary'}>
+                          {selectedProduct.published ? 'Published' : 'Draft'}
                         </Badge>
                       </td>
                     </tr>

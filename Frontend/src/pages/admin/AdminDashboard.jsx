@@ -47,7 +47,6 @@ function AdminDashboard() {
     totalOrders: 0,
     totalRevenue: 0,
     pendingVendors: 0,
-    pendingProducts: 0,
     pendingReviews: 0,
     totalCategories: 0
   });
@@ -55,7 +54,6 @@ function AdminDashboard() {
   const [recentUsers, setRecentUsers] = useState([]);
   const [recentReviews, setRecentReviews] = useState([]);
   const [pendingVendors, setPendingVendors] = useState([]);
-  const [pendingProducts, setPendingProducts] = useState([]);
   const [pendingReviews, setPendingReviews] = useState([]);
   const [categories, setCategories] = useState([]);
   const [revenueData, setRevenueData] = useState({ labels: [], values: [] });
@@ -101,11 +99,8 @@ function AdminDashboard() {
       
       // Process products
       let productsData = [];
-      let pendingProductsList = [];
       if (productsRes.status === 'fulfilled' && productsRes.value?.data) {
         productsData = Array.isArray(productsRes.value.data) ? productsRes.value.data : (productsRes.value.data.data || []);
-        pendingProductsList = productsData.filter(p => p.status === 'pending');
-        setPendingProducts(pendingProductsList.slice(0, 5));
       }
       
       // Process reviews
@@ -149,7 +144,6 @@ function AdminDashboard() {
         totalOrders: Number(dashboardStats.totalOrders) || 0,
         totalRevenue: Number(dashboardStats.totalRevenue ?? revenue.values.reduce((a,b) => a+b, 0)) || 0,
         pendingVendors: pendingVendorsList.length,
-        pendingProducts: pendingProductsList.length,
         pendingReviews: pendingReviewsList.length,
         totalCategories: categoriesData.length
       });
@@ -180,19 +174,6 @@ function AdminDashboard() {
     } catch (error) {
       console.error('Approve vendor error:', error);
       toast.error('Failed to approve vendor');
-    }
-  };
-
-  // Approve product
-  const handleApproveProduct = async (productId) => {
-    try {
-      await adminAPI.approveProduct(productId);
-      toast.success('Product approved successfully');
-      await fetchAdminData();
-      triggerRealTimeUpdate();
-    } catch (error) {
-      console.error('Approve product error:', error);
-      toast.error('Failed to approve product');
     }
   };
 
@@ -422,7 +403,7 @@ function AdminDashboard() {
               </Card.Body>
             </Card>
           </Col>
-          <Col lg={4}>
+          <Col lg={6}>
             <Card className="border-0 shadow-sm h-100">
               <Card.Header className="bg-white border-0 pt-4">
                 <h6 className="mb-0">Category Distribution</h6>
@@ -488,42 +469,7 @@ function AdminDashboard() {
             </Card>
           </Col>
 
-          <Col lg={4}>
-            <Card className="border-0 shadow-sm h-100">
-              <Card.Header className="bg-white border-0 pt-4 d-flex justify-content-between align-items-center">
-                <h6 className="mb-0"><FaBox className="me-2 text-warning" /> Pending Products ({stats.pendingProducts})</h6>
-                <Link to="/admin/products?filter=pending" className="text-decoration-none small">View All</Link>
-              </Card.Header>
-              <Card.Body className="p-0">
-                {pendingProducts.length > 0 ? (
-                  <div className="list-group list-group-flush">
-                    {pendingProducts.map(product => (
-                      <div key={product.id} className="list-group-item border-0 d-flex justify-content-between align-items-center py-3">
-                        <div className="flex-grow-1">
-                          <div className="fw-medium">{product.name}</div>
-                          <small className="text-muted">by {product.vendor_name}</small>
-                          <div className="mt-1">
-                            <Badge bg="warning">Pending</Badge>
-                            <small className="text-muted ms-2">₦{product.price?.toLocaleString()}</small>
-                          </div>
-                        </div>
-                        <Button size="sm" variant="success" onClick={() => handleApproveProduct(product.id)}>
-                          <FaCheck /> Approve
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <Card.Body className="text-center text-muted py-4">
-                    <FaCheckCircle size={30} className="mb-2 text-success" />
-                    <p className="mb-0">No pending products</p>
-                  </Card.Body>
-                )}
-              </Card.Body>
-            </Card>
-          </Col>
-
-          <Col lg={4}>
+          <Col lg={6}>
             <Card className="border-0 shadow-sm h-100">
               <Card.Header className="bg-white border-0 pt-4 d-flex justify-content-between align-items-center">
                 <h6 className="mb-0"><FaStar className="me-2 text-warning" /> Pending Reviews ({stats.pendingReviews})</h6>
