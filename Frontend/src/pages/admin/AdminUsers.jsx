@@ -198,8 +198,15 @@ function AdminUsers() {
   // Approve vendor (if user is a vendor and pending)
   const handleApproveVendor = async (userId) => {
     try {
-      await adminAPI.approveVendor(userId);
-      toast.success('Vendor approved successfully');
+      const response = await adminAPI.approveVendor(userId);
+      if (response.data?.vendor?.status !== 'approved') {
+        throw new Error('The server did not confirm vendor approval');
+      }
+      if (response.data?.emailSent === false) {
+        toast.error('Vendor approved, but the approval email could not be sent.');
+      } else {
+        toast.success('Vendor approved and notified by email');
+      }
       await fetchUsers(false);
       
       // Trigger real-time update
@@ -275,7 +282,7 @@ function AdminUsers() {
               onClick={() => fetchUsers(true)} 
               disabled={refreshing}
             >
-              <FaSync className={`me-2 ${refreshing ? 'spin' : ''}`} />
+              <FaSync className="me-2" />
               {refreshing ? 'Refreshing...' : 'Refresh'}
             </Button>
             <Button variant="primary" onClick={() => setShowCreateModal(true)}>

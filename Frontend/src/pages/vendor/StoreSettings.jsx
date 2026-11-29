@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Container, Row, Col, Card, Form, Button, Tab, Nav, Alert, Spinner } from 'react-bootstrap';
+import { Container, Row, Col, Card, Form, Button, Tab, Nav, Alert } from 'react-bootstrap';
 import { 
   FaStore, 
   FaTruck, 
@@ -162,8 +162,7 @@ function StoreSettings() {
     return (
       <DashboardLayout>
         <div className="text-center py-5">
-          <Spinner animation="border" variant="primary" />
-          <p className="mt-3">Loading store settings...</p>
+          <p className="text-muted mb-0">Loading store settings...</p>
         </div>
       </DashboardLayout>
     );
@@ -181,8 +180,7 @@ function StoreSettings() {
             <FaTimes className="me-2" /> Reset
           </Button>
           <Button variant="primary" onClick={handleSave} disabled={saving}>
-            {saving ? <Spinner size="sm" /> : <FaSave className="me-2" />}
-            Save Changes
+            <FaSave className="me-2" />{saving ? 'Saving...' : 'Save Changes'}
           </Button>
         </div>
       </div>

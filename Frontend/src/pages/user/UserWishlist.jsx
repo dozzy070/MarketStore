@@ -100,7 +100,7 @@ function UserWishlist() {
           disabled={refreshing}
           className="d-flex align-items-center gap-2"
         >
-          <FaSync className={refreshing ? 'fa-spin' : ''} />
+          <FaSync />
           Refresh
         </Button>
       </div>

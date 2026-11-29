@@ -350,7 +350,7 @@ function AdminProducts() {
         </div>
         <div className="d-flex gap-2">
           <Button variant="outline-primary" onClick={() => fetchData(true)} disabled={refreshing}>
-            <FaSync className={`me-2 ${refreshing ? 'spin' : ''}`} />
+            <FaSync className="me-2" />
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </Button>
           <Button variant="primary" onClick={() => setShowAddModal(true)}>

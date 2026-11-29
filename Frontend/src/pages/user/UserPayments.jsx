@@ -132,7 +132,7 @@ function UserPayments() {
                             onClick={() => fetchData(true)}
                             disabled={refreshing}
                         >
-                            <FaSync className={refreshing ? 'spin' : ''} />
+                            <FaSync />
                             {refreshing ? 'Refreshing...' : 'Refresh'}
                         </Button>
                         <Button variant="primary" onClick={() => setShowPaymentModal(true)}>

@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { 
-  Container, Row, Col, Card, Table, Button, Badge, Form, 
-  InputGroup, Modal, Dropdown, Spinner 
+  Row, Col, Card, Table, Button, Badge, Form, Alert,
+  InputGroup, Modal, Dropdown
 } from 'react-bootstrap';
 import { 
   FaShoppingBag, 
@@ -29,6 +29,7 @@ import { Line, Doughnut } from 'react-chartjs-2';
 function AdminOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
@@ -44,72 +45,15 @@ function AdminOrders() {
     revenue: 0
   });
 
-  useEffect(() => {
-    fetchOrders();
-  }, []);
-
-  const fetchOrders = async () => {
+  const fetchOrders = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
-      // Try to fetch from API
-      let ordersData = [];
-      try {
-        const response = await adminAPI.getOrders(); // Make sure this method exists
-        ordersData = response.data || [];
-      } catch (apiError) {
-        console.log('Using mock orders data');
-        // Mock data for testing
-        ordersData = [
-          {
-            id: 'ord_001',
-            customer_name: 'John Doe',
-            customer_email: 'john@example.com',
-            customer_phone: '+2348012345678',
-            created_at: new Date().toISOString(),
-            items: [{ id: 1, product_name: 'Product 1', price: 5000, quantity: 2 }],
-            total: 10000,
-            status: 'pending',
-            payment_status: 'pending',
-            shipping_address: '123 Test St, Lagos',
-            shipping_method: 'Standard',
-            subtotal: 10000,
-            shipping_cost: 0
-          },
-          {
-            id: 'ord_002',
-            customer_name: 'Jane Smith',
-            customer_email: 'jane@example.com',
-            customer_phone: '+2348098765432',
-            created_at: new Date(Date.now() - 86400000).toISOString(),
-            items: [{ id: 2, product_name: 'Product 2', price: 15000, quantity: 1 }],
-            total: 15000,
-            status: 'delivered',
-            payment_status: 'paid',
-            shipping_address: '456 Another St, Abuja',
-            shipping_method: 'Express',
-            subtotal: 15000,
-            shipping_cost: 2500
-          },
-          {
-            id: 'ord_003',
-            customer_name: 'Bob Johnson',
-            customer_email: 'bob@example.com',
-            customer_phone: '+2348055555555',
-            created_at: new Date(Date.now() - 172800000).toISOString(),
-            items: [
-              { id: 3, product_name: 'Product 3', price: 3000, quantity: 3 },
-              { id: 4, product_name: 'Product 4', price: 4500, quantity: 2 }
-            ],
-            total: 18000,
-            status: 'processing',
-            payment_status: 'paid',
-            shipping_address: '789 Market St, Port Harcourt',
-            shipping_method: 'Standard',
-            subtotal: 18000,
-            shipping_cost: 0
-          }
-        ];
+      const response = await adminAPI.getAllOrders();
+      if (!Array.isArray(response.data)) {
+        throw new Error('Unexpected response while loading orders');
       }
+      const ordersData = response.data;
 
       setOrders(ordersData);
 
@@ -142,44 +86,33 @@ function AdminOrders() {
 
     } catch (error) {
       console.error('Failed to load orders:', error);
+      setOrders([]);
+      setStats({ total: 0, pending: 0, processing: 0, shipped: 0, delivered: 0, cancelled: 0, revenue: 0 });
+      setError('Failed to load orders. Please try again.');
       toast.error('Failed to load orders');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchOrders();
+  }, [fetchOrders]);
 
   const handleUpdateStatus = async (id, newStatus) => {
     try {
-      // Try API call, but don't fail if it doesn't work
-      try {
-        await adminAPI.updateOrderStatus(id, newStatus);
-      } catch (apiError) {
-        console.log('Demo mode - status updated locally');
-      }
-      
-      // Optimistic update
-      setOrders(orders.map(order => 
-        order.id === id ? { ...order, status: newStatus } : order
-      ));
-      
-      // Update stats
-      const oldOrder = orders.find(o => o.id === id);
-      setStats(prev => ({
-        ...prev,
-        [oldOrder.status]: Math.max(0, (prev[oldOrder.status] || 0) - 1),
-        [newStatus]: (prev[newStatus] || 0) + 1,
-        revenue: newStatus === 'delivered' ? prev.revenue + parseFloat(oldOrder.total || 0) : prev.revenue
-      }));
-      
+      await adminAPI.updateOrderStatus(id, newStatus);
+      await fetchOrders();
       toast.success(`Order status updated to ${newStatus}`);
     } catch (error) {
+      console.error('Failed to update order status:', error);
       toast.error('Failed to update status');
     }
   };
 
   const filteredOrders = orders.filter(order => {
     const matchesSearch = 
-      (order.id?.toLowerCase() || '').includes(search.toLowerCase()) ||
+      String(order.id ?? '').toLowerCase().includes(search.toLowerCase()) ||
       (order.customer_name?.toLowerCase() || '').includes(search.toLowerCase()) ||
       (order.customer_email?.toLowerCase() || '').includes(search.toLowerCase());
     
@@ -192,12 +125,26 @@ function AdminOrders() {
     return matchesSearch && matchesStatus && matchesDate;
   });
 
-  // Chart data
+  const dailyOrderCounts = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date();
+    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() - (6 - index));
+    const nextDay = new Date(day);
+    nextDay.setDate(nextDay.getDate() + 1);
+    return {
+      label: day.toLocaleDateString(undefined, { weekday: 'short' }),
+      count: orders.filter((order) => {
+        const createdAt = new Date(order.created_at);
+        return createdAt >= day && createdAt < nextDay;
+      }).length
+    };
+  });
+
   const dailySalesData = {
-    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+    labels: dailyOrderCounts.map((day) => day.label),
     datasets: [{
       label: 'Orders',
-      data: [12, 19, 15, 22, 24, 18, 14],
+      data: dailyOrderCounts.map((day) => day.count),
       borderColor: '#4361ee',
       backgroundColor: 'rgba(67, 97, 238, 0.1)',
       fill: true,
@@ -219,23 +166,11 @@ function AdminOrders() {
     }]
   };
 
-  const getStatusBadge = (status) => {
-    const colors = {
-      pending: 'warning',
-      processing: 'info',
-      shipped: 'primary',
-      delivered: 'success',
-      cancelled: 'danger'
-    };
-    return <Badge bg={colors[status] || 'secondary'}>{status}</Badge>;
-  };
-
   if (loading) {
     return (
       <DashboardLayout>
         <div className="text-center py-5">
-          <Spinner animation="border" variant="primary" />
-          <p className="mt-3">Loading orders...</p>
+          <p className="text-muted mb-0">Loading orders...</p>
         </div>
       </DashboardLayout>
     );
@@ -252,6 +187,15 @@ function AdminOrders() {
           <FaDownload className="me-2" /> Export Report
         </Button>
       </div>
+
+      {error && (
+        <Alert variant="danger" dismissible onClose={() => setError('')}>
+          {error}
+          <Button variant="link" className="p-0 ms-2" onClick={fetchOrders}>
+            Retry
+          </Button>
+        </Alert>
+      )}
 
       {/* Stats Cards */}
       <Row className="g-4 mb-4">
@@ -424,7 +368,7 @@ function AdminOrders() {
                 filteredOrders.map(order => (
                   <tr key={order.id}>
                     <td>
-                      <span className="fw-medium">#{order.id?.slice(0, 8)}</span>
+                      <span className="fw-medium">#{String(order.id ?? '').slice(0, 8)}</span>
                     </td>
                     <td>
                       <div><FaUser className="text-muted me-2" size={12} />{order.customer_name}</div>
@@ -490,7 +434,7 @@ function AdminOrders() {
       {/* Order Details Modal */}
       <Modal show={showDetails} onHide={() => setShowDetails(false)} size="lg">
         <Modal.Header closeButton>
-          <Modal.Title>Order Details #{selectedOrder?.id?.slice(0, 8)}</Modal.Title>
+          <Modal.Title>Order Details #{String(selectedOrder?.id ?? '').slice(0, 8)}</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           {selectedOrder && (

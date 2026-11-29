@@ -32,10 +32,19 @@ router.get('/users', async (req, res) => {
         u.is_admin, 
         u.verified, 
         u.created_at,
-        va.status AS vendor_status, 
+        CASE
+          WHEN u.verified = true OR va.status = 'approved' THEN 'approved'
+          ELSE va.status
+        END AS vendor_status,
         va.business_name
       FROM users u
-      LEFT JOIN vendor_applications va ON u.id = va.user_id
+      LEFT JOIN LATERAL (
+        SELECT status, business_name
+        FROM vendor_applications
+        WHERE user_id = u.id
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
+      ) va ON true
       ORDER BY u.created_at DESC
     `);
     
@@ -147,12 +156,10 @@ router.get('/vendors', async (req, res) => {
         u.verified,
         u.created_at AS joined_date,
         COALESCE(va.business_name, u.full_name) AS business_name,
-        COALESCE(va.status, 
-          CASE 
-            WHEN u.verified = true THEN 'approved'
-            ELSE 'pending'
-          END
-        ) AS status,
+        CASE
+          WHEN u.verified = true OR va.status = 'approved' THEN 'approved'
+          ELSE COALESCE(va.status, 'pending')
+        END AS status,
         COALESCE(va.documents, '[]') AS documents,
         COALESCE(va.description, u.bio, '') AS description,
         (
@@ -160,11 +167,20 @@ router.get('/vendors', async (req, res) => {
         ) AS products_count,
         ${totalSalesQuery}
       FROM users u
-      LEFT JOIN vendor_applications va ON u.id = va.user_id
-      WHERE u.role = 'vendor' OR u.is_vendor = true
+      LEFT JOIN LATERAL (
+        SELECT business_name, status, documents, description
+        FROM vendor_applications
+        WHERE user_id = u.id
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
+      ) va ON true
+      WHERE (u.role = 'vendor' OR u.is_vendor = true)
       ORDER BY 
-        CASE WHEN COALESCE(va.status, 
-          CASE WHEN u.verified = true THEN 'approved' ELSE 'pending' END) = 'pending' THEN 0 ELSE 1 END,
+        CASE
+          WHEN u.verified = true OR va.status = 'approved' THEN 1
+          WHEN COALESCE(va.status, 'pending') = 'pending' THEN 0
+          ELSE 1
+        END,
         u.created_at DESC
     `);
     
@@ -193,35 +209,22 @@ router.get('/vendors', async (req, res) => {
 router.get('/vendors/pending/count', async (req, res) => {
   const client = await pool.connect();
   try {
-    let count = 0;
-    
-    // Check if vendor_applications table exists
-    const tableCheck = await client.query(`
-      SELECT EXISTS (
-        SELECT FROM information_schema.tables 
-        WHERE table_name = 'vendor_applications'
-      );
+    const result = await client.query(`
+      SELECT COUNT(*) AS count
+      FROM users u
+      LEFT JOIN LATERAL (
+        SELECT status
+        FROM vendor_applications
+        WHERE user_id = u.id
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
+      ) va ON true
+      WHERE (u.role = 'vendor' OR u.is_vendor = true)
+        AND NOT u.verified
+        AND COALESCE(va.status, 'pending') = 'pending'
     `);
-    
-    if (tableCheck.rows[0].exists) {
-      // Count from vendor_applications table
-      const result = await client.query(`
-        SELECT COUNT(*) as count 
-        FROM vendor_applications 
-        WHERE status = 'pending'
-      `);
-      count = parseInt(result.rows[0]?.count || 0);
-      console.log(`Found ${count} pending vendors from applications table`);
-    } else {
-      // Fallback: count from users table
-      const result = await client.query(`
-        SELECT COUNT(*) as count 
-        FROM users 
-        WHERE (role = 'vendor' OR is_vendor = true) AND verified = false
-      `);
-      count = parseInt(result.rows[0]?.count || 0);
-      console.log(`Found ${count} pending vendors from users table`);
-    }
+    const count = parseInt(result.rows[0]?.count || 0, 10);
+    console.log(`Found ${count} pending vendors`);
     
     res.json({ 
       success: true, 
@@ -230,7 +233,7 @@ router.get('/vendors/pending/count', async (req, res) => {
     
   } catch (error) {
     console.error('Error fetching pending vendors count:', error);
-    res.json({ success: true, count: 0 });
+    res.status(500).json({ success: false, message: 'Failed to fetch pending vendors count' });
   } finally {
     client.release();
   }
@@ -271,12 +274,10 @@ router.get('/vendors/:id', async (req, res) => {
         u.bio,
         u.created_at AS joined_date,
         COALESCE(va.business_name, u.full_name) AS business_name,
-        COALESCE(va.status, 
-          CASE 
-            WHEN u.verified = true THEN 'approved'
-            ELSE 'pending'
-          END
-        ) AS status,
+        CASE
+          WHEN u.verified = true OR va.status = 'approved' THEN 'approved'
+          ELSE COALESCE(va.status, 'pending')
+        END AS status,
         va.documents,
         va.description,
         va.rejection_reason,
@@ -285,7 +286,13 @@ router.get('/vendors/:id', async (req, res) => {
         ) AS products_count,
         ${totalSalesQuery}
       FROM users u
-      LEFT JOIN vendor_applications va ON u.id = va.user_id
+      LEFT JOIN LATERAL (
+        SELECT business_name, status, documents, description, rejection_reason
+        FROM vendor_applications
+        WHERE user_id = u.id
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
+      ) va ON true
       WHERE u.id = $1 AND (u.role = 'vendor' OR u.is_vendor = true)
     `, [id]);
     
@@ -329,7 +336,7 @@ router.put('/vendors/:id/approve', async (req, res) => {
       `SELECT business_name, business_address, business_phone, description
        FROM vendor_applications
        WHERE user_id = $1
-       ORDER BY created_at DESC
+       ORDER BY created_at DESC, id DESC
        LIMIT 1`,
       [id]
     );
@@ -343,7 +350,7 @@ router.put('/vendors/:id/approve', async (req, res) => {
            role = 'vendor', 
            updated_at = NOW()
        WHERE id = $1
-       RETURNING id, full_name, email`,
+        RETURNING id, full_name, email, verified, is_vendor, role`,
       [id]
     );
     
@@ -367,12 +374,33 @@ router.put('/vendors/:id/approve', async (req, res) => {
       [id]
     );
 
+    const approvalState = await client.query(`
+      SELECT u.verified, va.status AS application_status
+      FROM users u
+      LEFT JOIN LATERAL (
+        SELECT status
+        FROM vendor_applications
+        WHERE user_id = u.id
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
+      ) va ON true
+      WHERE u.id = $1
+    `, [id]);
+
+    if (
+      !approvalState.rows[0]?.verified ||
+      (approvalState.rows[0]?.application_status &&
+        approvalState.rows[0].application_status !== 'approved')
+    ) {
+      throw new Error('Vendor approval did not persist to the database');
+    }
+
     const storeResult = await client.query(`
       INSERT INTO vendor_stores (
         vendor_id, store_name, store_description, store_email, store_phone,
         store_address, slug, status, created_at, updated_at
       ) VALUES (
-        $1, $2, $3, $4, $5, $6,
+        $1::integer, $2, $3, $4, $5, $6,
         COALESCE(
           NULLIF(TRIM(BOTH '-' FROM REGEXP_REPLACE(LOWER($2), '[^a-z0-9]+', '-', 'g')), ''),
           'store'
@@ -400,15 +428,27 @@ router.put('/vendors/:id/approve', async (req, res) => {
     await client.query('COMMIT');
     transactionStarted = false;
     
-    sendVendorApprovalEmail(user, storeName).catch(err =>
-      console.error('Approval email error:', err)
-    );
+    let emailSent = false;
+    try {
+      const emailResult = await sendVendorApprovalEmail(user, storeName);
+      emailSent = emailResult.success;
+      if (!emailSent) {
+        console.error(`Vendor approval email was not sent to ${user.email}: ${emailResult.error}`);
+      }
+    } catch (emailError) {
+      console.error(`Vendor approval email failed for ${user.email}:`, emailError);
+    }
     console.log(`✅ Vendor approved: ${user.email}`);
     
     res.json({
       success: true,
       message: 'Vendor approved successfully',
-      vendor: user,
+      emailSent,
+      vendor: {
+        ...user,
+        status: 'approved',
+        application_status: approvalState.rows[0].application_status
+      },
       store: storeResult.rows[0]
     });
     
@@ -443,7 +483,7 @@ router.put('/vendors/:id/reject', async (req, res) => {
     const appResult = await client.query(
       `SELECT business_name FROM vendor_applications
        WHERE user_id = $1
-       ORDER BY created_at DESC
+       ORDER BY created_at DESC, id DESC
        LIMIT 1`,
       [id]
     );
@@ -635,7 +675,20 @@ router.get('/orders', async (req, res) => {
   const client = await pool.connect();
   try {
     const result = await client.query(`
-      SELECT o.*, u.full_name AS customer_name, u.email AS customer_email
+      SELECT o.*, u.full_name AS customer_name, u.email AS customer_email,
+        u.phone_number AS customer_phone,
+        COALESCE((
+          SELECT json_agg(json_build_object(
+            'id', oi.id,
+            'product_id', oi.product_id,
+            'product_name', p.name,
+            'quantity', oi.quantity,
+            'price', oi.price
+          ))
+          FROM order_items oi
+          LEFT JOIN products p ON p.id = oi.product_id
+          WHERE oi.order_id = o.id
+        ), '[]'::json) AS items
       FROM orders o
       LEFT JOIN users u ON o.user_id = u.id
       ORDER BY o.created_at DESC
@@ -880,6 +933,8 @@ router.get('/analytics', async (req, res) => {
     const now = new Date();
     const thirtyDaysAgo = new Date(now);
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const sixtyDaysAgo = new Date(now);
+    sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
     
     // Get counts
     const totalUsers = await client.query("SELECT COUNT(*) FROM users WHERE role = 'user'");
@@ -887,13 +942,108 @@ router.get('/analytics', async (req, res) => {
       "SELECT COUNT(*) FROM users WHERE role = 'user' AND created_at >= $1", 
       [thirtyDaysAgo]
     );
-    const totalVendors = await client.query("SELECT COUNT(*) FROM users WHERE role = 'vendor'");
+    const previousNewUsers = await client.query(
+      "SELECT COUNT(*) FROM users WHERE role = 'user' AND created_at >= $1 AND created_at < $2",
+      [sixtyDaysAgo, thirtyDaysAgo]
+    );
+    const totalVendors = await client.query(
+      "SELECT COUNT(*) FROM users WHERE role = 'vendor' OR is_vendor = true"
+    );
+    const pendingVendors = await client.query(`
+      SELECT COUNT(*)
+      FROM users u
+      LEFT JOIN LATERAL (
+        SELECT status
+        FROM vendor_applications
+        WHERE user_id = u.id
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
+      ) va ON true
+      WHERE (u.role = 'vendor' OR u.is_vendor = true)
+        AND NOT u.verified
+        AND COALESCE(va.status, 'pending') = 'pending'
+    `);
     const totalProducts = await client.query("SELECT COUNT(*) FROM products");
+    const productStatusColumn = await client.query(`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema() AND table_name = 'products' AND column_name = 'status'
+      ) AS exists
+    `);
+    const productPublishedColumn = await client.query(`
+      SELECT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = current_schema() AND table_name = 'products' AND column_name = 'published'
+      ) AS exists
+    `);
+    let pendingProducts = 0;
+    if (productStatusColumn.rows[0].exists) {
+      const result = await client.query("SELECT COUNT(*) FROM products WHERE status = 'pending'");
+      pendingProducts = parseInt(result.rows[0].count, 10);
+    } else if (productPublishedColumn.rows[0].exists) {
+      const result = await client.query('SELECT COUNT(*) FROM products WHERE published = false');
+      pendingProducts = parseInt(result.rows[0].count, 10);
+    }
     const totalOrders = await client.query("SELECT COUNT(*) FROM orders");
-    const totalRevenue = await client.query(
-      "SELECT COALESCE(SUM(total), 0) FROM orders WHERE status = 'delivered' AND created_at >= $1",
+    const pendingOrders = await client.query("SELECT COUNT(*) FROM orders WHERE status = 'pending'");
+    const currentRevenue = await client.query(
+      "SELECT COALESCE(SUM(total), 0) AS revenue FROM orders WHERE status = 'delivered' AND created_at >= $1",
       [thirtyDaysAgo]
     );
+    const previousRevenue = await client.query(
+      "SELECT COALESCE(SUM(total), 0) AS revenue FROM orders WHERE status = 'delivered' AND created_at >= $1 AND created_at < $2",
+      [sixtyDaysAgo, thirtyDaysAgo]
+    );
+    const totalRevenue = await client.query(
+      "SELECT COALESCE(SUM(total), 0) AS revenue FROM orders WHERE status = 'delivered'"
+    );
+    const averageOrderValue = await client.query(
+      'SELECT COALESCE(AVG(total), 0) AS average_order_value FROM orders'
+    );
+    const returningCustomers = await client.query(`
+      WITH customer_orders AS (
+        SELECT user_id, COUNT(*) AS order_count
+        FROM orders
+        WHERE user_id IS NOT NULL
+        GROUP BY user_id
+      )
+      SELECT CASE
+        WHEN COUNT(*) = 0 THEN 0
+        ELSE ROUND(100.0 * COUNT(*) FILTER (WHERE order_count > 1) / COUNT(*), 1)
+      END AS percentage
+      FROM customer_orders
+    `);
+    const categoryCounts = await client.query(`
+      SELECT c.name, COUNT(p.id)::int AS product_count
+      FROM categories c
+      LEFT JOIN products p ON p.category_id = c.id
+      GROUP BY c.id, c.name
+      ORDER BY product_count DESC, c.name ASC
+    `);
+    const totalCategorizedProducts = categoryCounts.rows.reduce(
+      (sum, category) => sum + category.product_count,
+      0
+    );
+    const categories = categoryCounts.rows.map((category) => ({
+      name: category.name,
+      count: totalCategorizedProducts
+        ? Math.round((category.product_count / totalCategorizedProducts) * 1000) / 10
+        : 0
+    }));
+    const recentOrders = await client.query(`
+      SELECT o.id, o.total, o.status, o.created_at, u.full_name AS customer_name
+      FROM orders o
+      LEFT JOIN users u ON u.id = o.user_id
+      ORDER BY o.created_at DESC
+      LIMIT 5
+    `);
+
+    const getGrowth = (current, previous) => {
+      const currentValue = Number(current);
+      const previousValue = Number(previous);
+      if (previousValue === 0) return currentValue > 0 ? 100 : 0;
+      return Math.round(((currentValue - previousValue) / previousValue) * 1000) / 10;
+    };
     
     // Monthly revenue
     const monthlyRevenue = [];
@@ -917,14 +1067,33 @@ router.get('/analytics', async (req, res) => {
         summary: {
           users: { 
             total: parseInt(totalUsers.rows[0].count), 
-            new: parseInt(newUsers.rows[0].count)
+            new: parseInt(newUsers.rows[0].count),
+            growth: getGrowth(newUsers.rows[0].count, previousNewUsers.rows[0].count)
           },
-          vendors: { total: parseInt(totalVendors.rows[0].count) },
-          products: { total: parseInt(totalProducts.rows[0].count) },
-          orders: { total: parseInt(totalOrders.rows[0].count) },
-          revenue: { total: parseFloat(totalRevenue.rows[0].total) }
+          vendors: {
+            total: parseInt(totalVendors.rows[0].count),
+            pending: parseInt(pendingVendors.rows[0].count)
+          },
+          products: {
+            total: parseInt(totalProducts.rows[0].count),
+            pending: pendingProducts
+          },
+          orders: {
+            total: parseInt(totalOrders.rows[0].count),
+            pending: parseInt(pendingOrders.rows[0].count)
+          },
+          revenue: {
+            total: parseFloat(totalRevenue.rows[0].revenue),
+            growth: getGrowth(currentRevenue.rows[0].revenue, previousRevenue.rows[0].revenue)
+          }
         },
-        monthlyRevenue
+        monthlyRevenue,
+        categories,
+        recentOrders: recentOrders.rows,
+        metrics: {
+          averageOrderValue: parseFloat(averageOrderValue.rows[0].average_order_value),
+          returningCustomers: parseFloat(returningCustomers.rows[0].percentage)
+        }
       }
     });
   } catch (error) {

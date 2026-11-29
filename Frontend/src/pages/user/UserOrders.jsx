@@ -244,7 +244,7 @@ function UserOrders() {
               disabled={refreshing}
               className="d-flex align-items-center gap-2"
             >
-              <FaSync className={refreshing ? 'spin' : ''} />
+              <FaSync />
               {refreshing ? 'Refreshing...' : 'Refresh'}
             </Button>
           </div>

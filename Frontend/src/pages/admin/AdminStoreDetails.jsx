@@ -180,9 +180,7 @@ function AdminStoreDetails() {
   if (loading) {
     return (
       <DashboardLayout>
-        <div className="text-center py-5">
-          <div className="spinner-border text-primary" />
-        </div>
+        <div className="text-center py-5 text-muted">Loading store details...</div>
       </DashboardLayout>
     );
   }

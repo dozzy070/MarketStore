@@ -347,7 +347,7 @@ function VendorDashboard() {
               onClick={handleRefresh}
               disabled={refreshing}
             >
-              <FaSync className={`me-2 ${refreshing ? 'fa-spin' : ''}`} />
+              <FaSync className="me-2" />
               {refreshing ? 'Refreshing...' : 'Refresh'}
             </Button>
             <Button as={Link} to="/vendor/products/add" variant="primary">
@@ -815,14 +815,6 @@ function VendorDashboard() {
           box-shadow: 0 12px 28px rgba(0,0,0,0.1) !important;
         }
         
-        .fa-spin {
-          animation: spin 1s linear infinite;
-        }
-        
-        @keyframes spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
       `}</style>
     </DashboardLayout>
   );

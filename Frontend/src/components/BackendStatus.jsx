@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Spinner } from 'react-bootstrap';
+import { Alert, Button } from 'react-bootstrap';
 import { checkBackendHealth } from '../services/api';
 import { FaExclamationTriangle, FaCheckCircle, FaSync } from 'react-icons/fa';
 
@@ -39,7 +39,6 @@ function BackendStatus() {
   if (status.checking) {
     return (
       <Alert variant="info" className="mb-3">
-        <Spinner animation="border" size="sm" className="me-2" />
         Checking backend connection...
       </Alert>
     );

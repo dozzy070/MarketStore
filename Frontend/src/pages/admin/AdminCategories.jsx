@@ -1,7 +1,7 @@
 // frontend/src/pages/admin/AdminCategories.jsx
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import {
-  Row, Col, Card, Badge, Button, Form, Spinner,
+  Row, Col, Card, Badge, Button, Form,
   Alert, Modal, Nav, InputGroup, FormControl,
 } from 'react-bootstrap';
 import {
@@ -207,10 +207,7 @@ export default function AdminCategories() {
         </div>
         <div className="d-flex gap-2">
           <Button variant="outline-primary" onClick={load} disabled={loading}>
-            {loading
-              ? <Spinner size="sm" animation="border" className="me-2" />
-              : <FaSync className="me-2" />}
-            Refresh
+            <FaSync className="me-2" />{loading ? 'Refreshing...' : 'Refresh'}
           </Button>
           <Button variant="primary" onClick={startCreate}>
             <FaPlus className="me-2" /> New Category
@@ -290,7 +287,7 @@ export default function AdminCategories() {
 
       {/* Categories grid */}
       {loading ? (
-        <div className="text-center py-5"><Spinner animation="border" /></div>
+        <div className="text-center py-5 text-muted">Loading categories...</div>
       ) : visible.length === 0 ? (
         <Card className="border-0 shadow-sm text-center py-5">
           <Card.Body>
@@ -516,10 +513,8 @@ export default function AdminCategories() {
             <FaTimes className="me-2" /> Cancel
           </Button>
           <Button variant="primary" onClick={saveCategory} disabled={formBusy}>
-            {formBusy
-              ? <Spinner size="sm" animation="border" className="me-2" />
-              : <FaSave className="me-2" />}
-            {editing ? 'Save Changes' : 'Create Category'}
+            <FaSave className="me-2" />
+            {formBusy ? 'Saving...' : editing ? 'Save Changes' : 'Create Category'}
           </Button>
         </Modal.Footer>
       </Modal>
@@ -552,10 +547,7 @@ export default function AdminCategories() {
             Cancel
           </Button>
           <Button variant="danger" onClick={deleteCategory} disabled={deleteBusy}>
-            {deleteBusy
-              ? <Spinner size="sm" animation="border" className="me-2" />
-              : <FaTrash className="me-2" />}
-            Delete
+            <FaTrash className="me-2" />{deleteBusy ? 'Deleting...' : 'Delete'}
           </Button>
         </Modal.Footer>
       </Modal>

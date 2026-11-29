@@ -287,7 +287,7 @@ function UserDashboard() {
                 onClick={() => fetchUserData(true)}
                 disabled={refreshing}
               >
-                <FaSync className={refreshing ? 'spin' : ''} />
+                <FaSync />
                 {refreshing ? 'Updating...' : 'Refresh'}
               </Button>
             </div>

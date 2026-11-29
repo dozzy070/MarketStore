@@ -199,8 +199,7 @@ function ApproveStore() {
     return (
       <DashboardLayout>
         <div className="text-center py-5">
-          <div className="spinner-border text-primary" />
-          <p className="mt-3">Loading store application...</p>
+          <p className="text-muted mb-0">Loading store application...</p>
         </div>
       </DashboardLayout>
     );

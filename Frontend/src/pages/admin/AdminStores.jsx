@@ -1,18 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { Container, Row, Col, Card, Table, Button, Badge, Form, InputGroup } from 'react-bootstrap';
+import React, { useCallback, useState, useEffect } from 'react';
+import { Row, Col, Card, Table, Button, Badge, Form, InputGroup, Alert } from 'react-bootstrap';
 import { 
   FaStore, 
   FaCheck, 
   FaTimes, 
   FaEye,
   FaSearch,
-  FaFilter,
   FaDownload,
   FaPrint,
   FaCalendar,
-  FaUser,
-  FaShieldAlt,
-  FaExclamationTriangle,
   FaCheckCircle,
   FaClock
 } from 'react-icons/fa';
@@ -24,6 +20,7 @@ import toast from 'react-hot-toast';
 function AdminStores() {
   const [stores, setStores] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [stats, setStats] = useState({
@@ -34,102 +31,45 @@ function AdminStores() {
     suspended: 0
   });
 
-  useEffect(() => {
-    fetchStores();
-  }, []);
-
-  const fetchStores = async () => {
+  const fetchStores = useCallback(async () => {
+    setLoading(true);
+    setError('');
     try {
-      // Mock data - replace with actual API call
-      const mockStores = [
-        {
-          id: 1,
-          store_name: "Tech Haven",
-          owner_name: "John Doe",
-          email: "john@techhaven.com",
-          phone: "+234 801 234 5678",
-          location: "Lagos, Nigeria",
-          applied_date: "2024-02-15T10:30:00Z",
-          status: "pending",
-          products: 0,
-          documents_verified: false,
-          priority: "high"
-        },
-        {
-          id: 2,
-          store_name: "Fashion Forward",
-          owner_name: "Jane Smith",
-          email: "jane@fashionforward.com",
-          phone: "+234 802 345 6789",
-          location: "Abuja, Nigeria",
-          applied_date: "2024-02-10T14:20:00Z",
-          status: "approved",
-          products: 45,
-          documents_verified: true,
-          priority: "normal"
-        },
-        {
-          id: 3,
-          store_name: "Home Essentials",
-          owner_name: "Bob Johnson",
-          email: "bob@homeessentials.com",
-          phone: "+234 803 456 7890",
-          location: "Port Harcourt, Nigeria",
-          applied_date: "2024-02-05T09:15:00Z",
-          status: "pending",
-          products: 0,
-          documents_verified: false,
-          priority: "normal"
-        },
-        {
-          id: 4,
-          store_name: "Sports World",
-          owner_name: "Alice Brown",
-          email: "alice@Sportsworld.com",
-          phone: "+234 804 567 8901",
-          location: "Ibadan, Nigeria",
-          applied_date: "2024-01-28T16:45:00Z",
-          status: "rejected",
-          products: 0,
-          documents_verified: false,
-          priority: "low"
-        },
-        {
-          id: 5,
-          store_name: "Book Nook",
-          owner_name: "Charlie Wilson",
-          email: "charlie@booknook.com",
-          phone: "+234 805 678 9012",
-          location: "Kano, Nigeria",
-          applied_date: "2024-01-20T11:30:00Z",
-          status: "approved",
-          products: 128,
-          documents_verified: true,
-          priority: "normal"
-        }
-      ];
+      const response = await adminAPI.getVendors();
+      const vendors = response.data?.data;
+      if (!Array.isArray(vendors)) {
+        throw new Error('Unexpected response while loading stores');
+      }
 
-      setStores(mockStores);
-      
-      const stats = mockStores.reduce((acc, store) => {
+      setStores(vendors);
+
+      const nextStats = vendors.reduce((acc, store) => {
         acc.total++;
-        acc[store.status]++;
+        if (Object.hasOwn(acc, store.status)) acc[store.status]++;
         return acc;
       }, { total: 0, pending: 0, approved: 0, rejected: 0, suspended: 0 });
 
-      setStats(stats);
+      setStats(nextStats);
     } catch (error) {
+      console.error('Failed to load stores:', error);
+      setStores([]);
+      setStats({ total: 0, pending: 0, approved: 0, rejected: 0, suspended: 0 });
+      setError('Failed to load stores. Please try again.');
       toast.error('Failed to load stores');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchStores();
+  }, [fetchStores]);
 
   const filteredStores = stores.filter(store => {
     const matchesSearch = 
-      store.store_name.toLowerCase().includes(search.toLowerCase()) ||
-      store.owner_name.toLowerCase().includes(search.toLowerCase()) ||
-      store.email.toLowerCase().includes(search.toLowerCase());
+      (store.business_name || '').toLowerCase().includes(search.toLowerCase()) ||
+      (store.owner_name || '').toLowerCase().includes(search.toLowerCase()) ||
+      (store.email || '').toLowerCase().includes(search.toLowerCase());
     
     const matchesStatus = statusFilter === 'all' || store.status === statusFilter;
     
@@ -144,12 +84,6 @@ function AdminStores() {
       suspended: 'secondary'
     };
     return <Badge bg={colors[status]}>{status}</Badge>;
-  };
-
-  const getPriorityIcon = (priority) => {
-    if (priority === 'high') return <FaExclamationTriangle className="text-danger" />;
-    if (priority === 'normal') return <FaClock className="text-info" />;
-    return null;
   };
 
   return (
@@ -234,6 +168,14 @@ function AdminStores() {
       </Row>
 
       {/* Filters */}
+      {error && (
+        <Alert variant="danger" dismissible onClose={() => setError('')}>
+          {error}
+          <Button variant="link" className="p-0 ms-2" onClick={fetchStores}>
+            Retry
+          </Button>
+        </Alert>
+      )}
       <Card className="border-0 shadow-sm mb-4">
         <Card.Body>
           <Row className="g-3">
@@ -277,12 +219,19 @@ function AdminStores() {
               </tr>
             </thead>
             <tbody>
-              {filteredStores.map(store => (
+              {loading ? (
+                <tr><td colSpan="8" className="text-center py-4 text-muted">Loading stores...</td></tr>
+              ) : filteredStores.length === 0 ? (
+                <tr>
+                  <td colSpan="8" className="text-center py-4 text-muted">
+                    {error ? 'Stores could not be loaded.' : 'No stores found.'}
+                  </td>
+                </tr>
+              ) : filteredStores.map(store => (
                 <tr key={store.id}>
                   <td>
                     <div className="d-flex align-items-center">
-                      {getPriorityIcon(store.priority)}
-                      <span className="ms-2 fw-medium">{store.store_name}</span>
+                      <span className="fw-medium">{store.business_name || store.owner_name || 'Unnamed store'}</span>
                     </div>
                   </td>
                   <td>{store.owner_name}</td>
@@ -290,13 +239,13 @@ function AdminStores() {
                     <div>{store.email}</div>
                     <small className="text-muted">{store.phone}</small>
                   </td>
-                  <td>{store.location}</td>
+                  <td>{store.address || '—'}</td>
                   <td>
                     <FaCalendar className="text-muted me-1" size={10} />
-                    {new Date(store.applied_date).toLocaleDateString()}
+                    {store.joined_date ? new Date(store.joined_date).toLocaleDateString() : '—'}
                   </td>
                   <td>
-                    <Badge bg="light" text="dark">{store.products}</Badge>
+                    <Badge bg="light" text="dark">{store.products_count ?? 0}</Badge>
                   </td>
                   <td>{getStatusBadge(store.status)}</td>
                   <td>

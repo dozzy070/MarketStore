@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Container, Row, Col, Card, Form, Button, Tab, Nav, Spinner } from 'react-bootstrap';
+import { Container, Row, Col, Card, Form, Button, Tab, Nav } from 'react-bootstrap';
 import { 
   FaStore, 
   FaBell, 
@@ -233,8 +233,7 @@ function VendorSettings() {
     return (
       <DashboardLayout>
         <div className="text-center py-5">
-          <Spinner animation="border" variant="primary" />
-          <p className="mt-3">Loading settings...</p>
+          <p className="text-muted mb-0">Loading settings...</p>
         </div>
       </DashboardLayout>
     );

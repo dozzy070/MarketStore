@@ -166,8 +166,15 @@ function AdminDashboard() {
   // Approve vendor
   const handleApproveVendor = async (vendorId) => {
     try {
-      await adminAPI.approveVendor(vendorId);
-      toast.success('Vendor approved successfully');
+      const response = await adminAPI.approveVendor(vendorId);
+      if (response.data?.vendor?.status !== 'approved') {
+        throw new Error('The server did not confirm vendor approval');
+      }
+      if (response.data?.emailSent === false) {
+        toast.error('Vendor approved, but the approval email could not be sent.');
+      } else {
+        toast.success('Vendor approved and notified by email');
+      }
       await fetchAdminData();
       triggerRealTimeUpdate();
     } catch (error) {

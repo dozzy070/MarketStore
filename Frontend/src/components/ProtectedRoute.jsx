@@ -22,10 +22,8 @@ const ProtectedRoute = ({ allowedRoles = [], redirectTo = '/login', fallbackRedi
   // Wait for auth to initialize
   if (loading) {
     return (
-      <div className="d-flex justify-content-center align-items-center" style={{ minHeight: '100vh' }}>
-        <div className="spinner-border text-primary" role="status">
-          <span className="visually-hidden">Loading...</span>
-        </div>
+      <div className="d-flex justify-content-center align-items-center" style={{ minHeight: '100vh' }} role="status">
+        <span className="text-muted">Loading...</span>
       </div>
     );
   }

@@ -257,10 +257,7 @@ function AdminAuditLog() {
             disabled={exporting || logs.length === 0}
           >
             {exporting ? (
-              <>
-                <span className="spinner-border spinner-border-sm me-2" />
-                Exporting...
-              </>
+              'Exporting...'
             ) : (
               <>
                 <FaFileExport className="me-2" /> Export

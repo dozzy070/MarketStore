@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Container, Row, Col, Card, Form, Button, Image, Alert, Spinner, InputGroup } from 'react-bootstrap';
+import { Container, Row, Col, Card, Form, Button, Image, Alert, InputGroup } from 'react-bootstrap';
 import { useNavigate, useParams } from 'react-router-dom';
 import { 
   FaUpload, 
@@ -239,8 +239,7 @@ function AddProduct() {
     return (
       <DashboardLayout>
         <div className="text-center py-5">
-          <Spinner animation="border" variant="primary" />
-          <p className="mt-3">Loading product data...</p>
+          <p className="text-muted mb-0">Loading product data...</p>
         </div>
       </DashboardLayout>
     );
@@ -445,17 +444,10 @@ function AddProduct() {
                     className="flex-grow-1"
                     disabled={loading}
                   >
-                    {loading ? (
-                      <>
-                        <Spinner size="sm" className="me-2" />
-                        {isEditMode ? 'Updating...' : 'Adding...'}
-                      </>
-                    ) : (
-                      <>
-                        <FaSave className="me-2" />
-                        {isEditMode ? 'Update Product' : 'Add Product'}
-                      </>
-                    )}
+                    <FaSave className="me-2" />
+                    {loading
+                      ? isEditMode ? 'Updating...' : 'Adding...'
+                      : isEditMode ? 'Update Product' : 'Add Product'}
                   </Button>
                 </div>
               </Form>

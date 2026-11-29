@@ -3,9 +3,12 @@ import nodemailer from 'nodemailer';
 import crypto from 'crypto';
 import dns from 'dns';
 import net from 'net';
+import { fileURLToPath } from 'url';
 
 // Frontend URL
 const FRONTEND_URL = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+const EMAIL_LOGO_PATH = fileURLToPath(new URL('../assets/doormart-logo.jpeg', import.meta.url));
+const EMAIL_LOGO_HTML = '<img src="cid:doormart-logo" alt="DoorMart" width="160" style="display:block;width:160px;max-width:100%;height:auto;margin:0 auto;border:0;">';
 console.log('FRONTEND_URL used in emails:', FRONTEND_URL);
 
 // =====================
@@ -312,11 +315,30 @@ export const sendEmail = async (to, subject, html) => {
     }
 
     console.log('📤 Attempting to send email...');
+    const brandedHtml = html.replace(
+      '<h1 style="color: white; margin: 0;">DoorMart</h1>',
+      EMAIL_LOGO_HTML
+    );
+    const text = html
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/\s+/g, ' ')
+      .trim();
     const info = await transporter.sendMail({
       from: `"DoorMart" <${process.env.EMAIL_FROM || process.env.EMAIL_USER}>`,
       to,
       subject,
-      html,
+      text,
+      html: brandedHtml,
+      attachments: [{
+        filename: 'doormart-logo.jpeg',
+        path: EMAIL_LOGO_PATH,
+        cid: 'doormart-logo'
+      }],
     });
 
     console.log(`✅ Email sent to ${to}: ${info.messageId}`);

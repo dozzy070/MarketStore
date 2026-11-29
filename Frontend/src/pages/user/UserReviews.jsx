@@ -15,8 +15,7 @@ import {
   FaSave,
   FaTimes,
   FaExclamationTriangle,
-  FaShoppingBag,
-  FaSpinner
+  FaShoppingBag
 } from 'react-icons/fa';
 import DashboardLayout from '../../components/DashboardLayout';
 import { reviewAPI, orderAPI } from '../../services/api';
@@ -451,7 +450,7 @@ function UserReviews() {
               onClick={() => fetchReviews(true)} 
               disabled={refreshing}
             >
-              <FaSync className={`me-2 ${refreshing ? 'spin' : ''}`} />
+              <FaSync className="me-2" />
               {refreshing ? 'Refreshing...' : 'Refresh'}
             </Button>
             <Button 
@@ -471,7 +470,6 @@ function UserReviews() {
         {/* Loading Products Indicator */}
         {loadingProducts && (
           <Alert variant="info" className="mb-4">
-            <FaSpinner className="spin me-2" />
             Loading products available for review...
           </Alert>
         )}
@@ -837,10 +835,7 @@ function UserReviews() {
               disabled={!addForm.productId || !addForm.comment.trim() || submitting}
             >
               {submitting ? (
-                <>
-                  <FaSpinner className="spin me-2" />
-                  Submitting...
-                </>
+                'Submitting...'
               ) : (
                 'Submit Review'
               )}

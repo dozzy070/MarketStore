@@ -27,13 +27,16 @@ export const authenticate = async (req, res, next) => {
     client = await pool.connect();
     const result = await client.query(`
       SELECT u.id, u.full_name, u.email, u.role, u.is_vendor, u.is_admin, u.verified,
-             va.status AS vendor_status
+             CASE
+               WHEN u.verified = true OR va.status = 'approved' THEN 'approved'
+               ELSE va.status
+             END AS vendor_status
       FROM users u
       LEFT JOIN LATERAL (
         SELECT status
         FROM vendor_applications
         WHERE user_id = u.id
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT 1
       ) va ON true
       WHERE u.id = $1

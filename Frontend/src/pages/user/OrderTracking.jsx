@@ -234,7 +234,7 @@ function OrderTracking() {
                 disabled={refreshing}
                 size="sm"
               >
-                <FaSync className={refreshing ? 'spin' : ''} /> Refresh
+                <FaSync /> Refresh
               </Button>
             </div>
           </div>

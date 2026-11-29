@@ -129,8 +129,15 @@ function AdminVendors() {
   const handleApprove = async (vendorId) => {
     setProcessingId(vendorId);
     try {
-      await adminAPI.approveVendor(vendorId);
-      toast.success('Vendor approved successfully');
+      const response = await adminAPI.approveVendor(vendorId);
+      if (response.data?.vendor?.status !== 'approved') {
+        throw new Error('The server did not confirm vendor approval');
+      }
+      if (response.data?.emailSent === false) {
+        toast.error('Vendor approved, but the approval email could not be sent.');
+      } else {
+        toast.success('Vendor approved and notified by email');
+      }
       
       // Trigger real-time update for dashboard
       triggerRealTimeUpdate();
@@ -139,20 +146,7 @@ function AdminVendors() {
       await loadData();
     } catch (error) {
       console.error('Approve error:', error);
-      // Optimistic update as fallback
-      const updatedVendors = vendors.map(v =>
-        v.id === vendorId ? { ...v, status: 'approved', verified: true } : v
-      );
-      setVendors(updatedVendors);
-      setStats(prev => ({
-        ...prev,
-        approved: prev.approved + 1,
-        pending: Math.max(0, prev.pending - 1)
-      }));
-      toast.success('Vendor approved (local update)');
-      
-      // Still trigger real-time update
-      triggerRealTimeUpdate();
+      toast.error('Failed to approve vendor. Please try again.');
     } finally {
       setProcessingId(null);
     }
@@ -319,7 +313,7 @@ function AdminVendors() {
               onClick={() => loadData(true)}
               disabled={refreshing}
             >
-              <FaSync className={`me-2 ${refreshing ? 'spin' : ''}`} />
+              <FaSync className="me-2" />
               {refreshing ? 'Refreshing...' : 'Refresh'}
             </Button>
           </div>
@@ -521,7 +515,7 @@ function AdminVendors() {
                                   disabled={processingId === vendor.id}
                                   title="Approve"
                                 >
-                                  {processingId === vendor.id ? <span className="spinner-border spinner-border-sm" /> : <FaCheck />}
+                                  <FaCheck />
                                 </Button>
                                 <Button
                                   size="sm"

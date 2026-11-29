@@ -46,7 +46,7 @@ const getStoreQuery = (productFilters) => `
     COALESCE(vs.social_media, '{}'::jsonb) AS social_media,
     COALESCE(vs.payment_methods, '[]'::jsonb) AS payment_methods,
     COALESCE(vs.business_hours, '{}'::jsonb) AS business_hours,
-    COALESCE(va.status = 'approved', u.verified, false) AS verified,
+    (u.verified OR va.status = 'approved') AS verified,
     u.created_at AS joined_date,
     (
       SELECT COUNT(*)
@@ -78,12 +78,12 @@ const getStoreQuery = (productFilters) => `
     SELECT business_name, description, business_phone, business_address, status
     FROM vendor_applications
     WHERE user_id = u.id
-    ORDER BY created_at DESC
+    ORDER BY created_at DESC, id DESC
     LIMIT 1
   ) va ON true
   LEFT JOIN vendor_stores vs ON vs.vendor_id = u.id
   WHERE (u.role = 'vendor' OR u.is_vendor = true)
-    AND COALESCE(va.status, CASE WHEN u.verified THEN 'approved' ELSE 'pending' END) = 'approved'
+    AND (u.verified OR va.status = 'approved')
     AND COALESCE(vs.status, 'active') = 'active'
 `;
 
@@ -191,7 +191,7 @@ router.get('/', authenticate, async (req, res) => {
             SELECT status
             FROM vendor_applications
             WHERE user_id = ou.id
-            ORDER BY created_at DESC
+            ORDER BY created_at DESC, id DESC
             LIMIT 1
           ) ova ON true
           WHERE o.status IN ('delivered', 'completed')
@@ -208,7 +208,7 @@ router.get('/', authenticate, async (req, res) => {
             SELECT status
             FROM vendor_applications
             WHERE user_id = ru.id
-            ORDER BY created_at DESC
+            ORDER BY created_at DESC, id DESC
             LIMIT 1
           ) rva ON true
           WHERE r.status = 'approved'
@@ -225,7 +225,7 @@ router.get('/', authenticate, async (req, res) => {
             SELECT status
             FROM vendor_applications
             WHERE user_id = ru.id
-            ORDER BY created_at DESC
+            ORDER BY created_at DESC, id DESC
             LIMIT 1
           ) rva ON true
           WHERE r.status = 'approved'
@@ -237,7 +237,7 @@ router.get('/', authenticate, async (req, res) => {
         SELECT status
         FROM vendor_applications
         WHERE user_id = u.id
-        ORDER BY created_at DESC
+        ORDER BY created_at DESC, id DESC
         LIMIT 1
       ) va ON true
       WHERE (u.role = 'vendor' OR u.is_vendor = true)

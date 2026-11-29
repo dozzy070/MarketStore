@@ -289,7 +289,7 @@ function ActivityLog() {
             onClick={() => fetchActivities(true)} 
             disabled={refreshing}
           >
-            <FaHistory className={`me-2 ${refreshing ? 'spin' : ''}`} />
+            <FaHistory className="me-2" />
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </Button>
           <Button 
@@ -298,10 +298,7 @@ function ActivityLog() {
             disabled={exporting || activities.length === 0}
           >
             {exporting ? (
-              <>
-                <span className="spinner-border spinner-border-sm me-2" />
-                Exporting...
-              </>
+              'Exporting...'
             ) : (
               <>
                 <FaFileExport className="me-2" /> Export Log

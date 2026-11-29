@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Container, Row, Col, Card, Form, Button, Tab, Nav, 
-  InputGroup, Alert, Spinner 
+  InputGroup, Alert
 } from 'react-bootstrap';
 import { 
   FaCog, 
@@ -197,8 +197,7 @@ function AdminSettings() {
     return (
       <DashboardLayout>
         <div className="text-center py-5">
-          <Spinner animation="border" variant="primary" />
-          <p className="mt-3">Loading settings...</p>
+          <p className="text-muted mb-0">Loading settings...</p>
         </div>
       </DashboardLayout>
     );
@@ -227,8 +226,7 @@ function AdminSettings() {
             <FaTimes className="me-2" /> Reset
           </Button>
           <Button variant="primary" onClick={handleSave} disabled={saving}>
-            {saving ? <Spinner size="sm" /> : <FaSave className="me-2" />}
-            Save Changes
+            <FaSave className="me-2" />{saving ? 'Saving...' : 'Save Changes'}
           </Button>
         </div>
       </div>

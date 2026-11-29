@@ -1,6 +1,6 @@
 // frontend/src/pages/AdminPendingApprovals.jsx
 import React, { useState, useEffect } from 'react';
-import { Container, Row, Col, Card, Button, Badge, Tab, Nav, Alert, Spinner } from 'react-bootstrap';
+import { Container, Row, Col, Card, Button, Badge, Tab, Nav, Alert } from 'react-bootstrap';
 import { 
   FaStore, 
   FaBox, 
@@ -17,7 +17,6 @@ import {
   FaSync,
   FaArrowLeft,
   FaCheckCircle,
-  FaClock,
   FaFileAlt,
   FaBuilding,
   FaChartLine,
@@ -78,96 +77,59 @@ function AdminPendingApprovals() {
       let productsData = [];
       let reviewsData = [];
       
-      try {
-        // Fetch pending vendors
-        const vendorsRes = await adminAPI.getVendors();
-        if (vendorsRes.data) {
-          const allVendors = Array.isArray(vendorsRes.data) ? vendorsRes.data : (vendorsRes.data.data || []);
-          vendorsData = allVendors.filter(v => v.status === 'pending' || !v.verified);
-        }
-        
-        // Fetch pending products
-        const productsRes = await adminAPI.getAllProducts();
-        if (productsRes.data) {
-          const allProducts = Array.isArray(productsRes.data) ? productsRes.data : (productsRes.data.data || []);
-          productsData = allProducts.filter(p => p.status === 'pending');
-        }
-        
-        // Fetch pending reviews
-        const reviewsRes = await adminAPI.getReviews();
-        if (reviewsRes.data) {
-          const allReviews = Array.isArray(reviewsRes.data) ? reviewsRes.data : (reviewsRes.data.data || []);
-          reviewsData = allReviews.filter(r => r.status === 'pending');
-        }
-        
-        setPendingData({
-          vendors: vendorsData,
-          products: productsData,
-          reviews: reviewsData
-        });
-        
-        setCounts({
-          vendors: vendorsData.length,
-          products: productsData.length,
-          reviews: reviewsData.length,
-          total: vendorsData.length + productsData.length + reviewsData.length
-        });
-        
-        if (showToast) toast.success('Pending items refreshed');
-        
-      } catch (apiError) {
-        console.warn('API error, using mock data:', apiError);
-        useMockData();
-        if (showToast) toast('Using demo data', { icon: '📦' });
+      const [vendorsRes, productsRes, reviewsRes] = await Promise.all([
+        adminAPI.getVendors(),
+        adminAPI.getAllProducts(),
+        adminAPI.getReviews()
+      ]);
+
+      const allVendors = Array.isArray(vendorsRes.data) ? vendorsRes.data : vendorsRes.data?.data;
+      const allProducts = Array.isArray(productsRes.data) ? productsRes.data : productsRes.data?.data;
+      const allReviews = Array.isArray(reviewsRes.data) ? reviewsRes.data : reviewsRes.data?.data;
+      if (!Array.isArray(allVendors) || !Array.isArray(allProducts) || !Array.isArray(allReviews)) {
+        throw new Error('Unexpected response while loading pending approvals');
       }
-      
+
+      vendorsData = allVendors.filter(vendor => vendor.status === 'pending');
+      productsData = allProducts.filter(product => product.status === 'pending');
+      reviewsData = allReviews.filter(review => review.status === 'pending');
+
+      setPendingData({
+        vendors: vendorsData,
+        products: productsData,
+        reviews: reviewsData
+      });
+
+      setCounts({
+        vendors: vendorsData.length,
+        products: productsData.length,
+        reviews: reviewsData.length,
+        total: vendorsData.length + productsData.length + reviewsData.length
+      });
+
+      if (showToast) toast.success('Pending items refreshed');
     } catch (err) {
       console.error('Failed to load pending data:', err);
-      useMockData();
+      setPendingData({ vendors: [], products: [], reviews: [] });
+      setCounts({ vendors: 0, products: 0, reviews: 0, total: 0 });
+      setError('Failed to load pending items. Please try again.');
       if (showToast) toast.error('Failed to load data');
     } finally {
       setRefreshing(false);
     }
   };
-  
-  const useMockData = () => {
-    const mockVendors = [
-      { id: 1, business_name: 'Tech Store', full_name: 'Mike Tech', email: 'mike@tech.com', phone: '+2348012345678', location: 'Lagos', created_at: new Date().toISOString() },
-      { id: 2, business_name: 'Fashion Hub', full_name: 'Sarah Fashion', email: 'sarah@fashion.com', phone: '+2348098765432', location: 'Abuja', created_at: new Date().toISOString() },
-      { id: 3, business_name: 'Home Essentials', full_name: 'John Home', email: 'john@home.com', phone: '+2348055555555', location: 'Port Harcourt', created_at: new Date().toISOString() }
-    ];
-    
-    const mockProducts = [
-      { id: 1, name: 'Wireless Headphones', vendor_name: 'Tech Store', price: 15000, category: 'Electronics', description: 'Premium wireless headphones', created_at: new Date().toISOString() },
-      { id: 2, name: 'Running Shoes', vendor_name: 'Fashion Hub', price: 25000, category: 'Sports', description: 'Comfortable running shoes', created_at: new Date().toISOString() },
-      { id: 3, name: 'Smart Watch', vendor_name: 'Tech Store', price: 45000, category: 'Electronics', description: 'Fitness tracker', created_at: new Date().toISOString() },
-      { id: 4, name: 'Leather Bag', vendor_name: 'Fashion Hub', price: 35000, category: 'Fashion', description: 'Genuine leather bag', created_at: new Date().toISOString() }
-    ];
-    
-    const mockReviews = [
-      { id: 1, user_name: 'John Doe', product_name: 'Wireless Headphones', rating: 5, content: 'Excellent product!', created_at: new Date().toISOString() },
-      { id: 2, user_name: 'Jane Smith', product_name: 'Running Shoes', rating: 4, content: 'Very comfortable', created_at: new Date().toISOString() },
-      { id: 3, user_name: 'Bob Johnson', product_name: 'Smart Watch', rating: 5, content: 'Great features', created_at: new Date().toISOString() }
-    ];
-    
-    setPendingData({
-      vendors: mockVendors,
-      products: mockProducts,
-      reviews: mockReviews
-    });
-    
-    setCounts({
-      vendors: mockVendors.length,
-      products: mockProducts.length,
-      reviews: mockReviews.length,
-      total: mockVendors.length + mockProducts.length + mockReviews.length
-    });
-  };
 
   const handleApproveVendor = async (vendorId) => {
     try {
-      await adminAPI.approveVendor(vendorId);
-      toast.success('Vendor approved successfully');
+      const response = await adminAPI.approveVendor(vendorId);
+      if (response.data?.vendor?.status !== 'approved') {
+        throw new Error('The server did not confirm vendor approval');
+      }
+      if (response.data?.emailSent === false) {
+        toast.error('Vendor approved, but the approval email could not be sent.');
+      } else {
+        toast.success('Vendor approved and notified by email');
+      }
       setPendingData(prev => ({
         ...prev,
         vendors: prev.vendors.filter(v => v.id !== vendorId)
@@ -179,16 +141,7 @@ function AdminPendingApprovals() {
       }));
     } catch (error) {
       console.error('Approve vendor error:', error);
-      setPendingData(prev => ({
-        ...prev,
-        vendors: prev.vendors.filter(v => v.id !== vendorId)
-      }));
-      setCounts(prev => ({
-        ...prev,
-        vendors: prev.vendors - 1,
-        total: prev.total - 1
-      }));
-      toast.success('Vendor approved');
+      toast.error('Failed to approve vendor. Please try again.');
     }
   };
 
@@ -356,21 +309,6 @@ function AdminPendingApprovals() {
     return `₦${amount.toLocaleString()}`;
   };
 
-  const getStatusBadge = (status) => {
-    const configs = {
-      approved: { bg: 'success', icon: FaCheckCircle, text: 'Approved' },
-      pending: { bg: 'warning', icon: FaClock, text: 'Pending' },
-      rejected: { bg: 'danger', icon: FaTimes, text: 'Rejected' }
-    };
-    const config = configs[status] || configs.pending;
-    const Icon = config.icon;
-    return (
-      <Badge bg={config.bg} className="d-inline-flex align-items-center gap-1 px-3 py-2">
-        <Icon size={10} /> {config.text}
-      </Badge>
-    );
-  };
-
   return (
     <DashboardLayout>
       <div className="pending-approvals-page">
@@ -395,7 +333,7 @@ function AdminPendingApprovals() {
             disabled={refreshing}
             className="d-flex align-items-center gap-2"
           >
-            <FaSync className={refreshing ? 'spin' : ''} />
+            <FaSync />
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </Button>
         </div>

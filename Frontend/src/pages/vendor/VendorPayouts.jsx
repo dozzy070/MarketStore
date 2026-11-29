@@ -14,8 +14,7 @@ import {
   FaCalendarAlt,
   FaBuilding,
   FaUser,
-  FaPhone,
-  FaSpinner
+  FaPhone
 } from 'react-icons/fa';
 import DashboardLayout from '../../components/DashboardLayout';
 import { vendorAPI } from '../../services/api';
@@ -243,7 +242,7 @@ function VendorPayouts() {
               onClick={() => fetchData(true)} 
               disabled={refreshing}
             >
-              <FaSync className={refreshing ? 'spin' : ''} />
+              <FaSync />
               {refreshing ? 'Refreshing...' : 'Refresh'}
             </Button>
             <Button variant="primary" onClick={() => setShowModal(true)}>
@@ -548,7 +547,7 @@ function VendorPayouts() {
                 onClick={verifyAccount} 
                 disabled={verifying || !accountNumber || !bankCode}
               >
-                {verifying ? <FaSpinner className="spin" /> : 'Verify'}
+                  {verifying ? 'Verifying...' : 'Verify'}
               </Button>
             </div>
             <Form.Text className="text-muted">
@@ -578,10 +577,7 @@ function VendorPayouts() {
             disabled={loading || !accountName || !amount || parseFloat(amount) < 1000 || parseFloat(amount) > earnings.available_balance}
           >
             {loading ? (
-              <>
-                <FaSpinner className="spin me-2" />
-                Submitting...
-              </>
+              'Submitting...'
             ) : (
               'Submit Request'
             )}

@@ -141,7 +141,7 @@ function AdminReviews() {
           onClick={() => fetchReviews(true)}
           disabled={refreshing}
         >
-          <FaSync className={`me-2 ${refreshing ? 'spin' : ''}`} />
+          <FaSync className="me-2" />
           {refreshing ? 'Refreshing...' : 'Refresh'}
         </Button>
       </div>

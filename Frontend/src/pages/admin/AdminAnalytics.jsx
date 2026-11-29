@@ -1,5 +1,5 @@
 // frontend/src/pages/AdminAnalytics.jsx - No Loading Spinners
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import { Row, Col, Card, Alert } from 'react-bootstrap';
 import { 
   FaChartLine, 
@@ -20,107 +20,80 @@ function AdminAnalytics() {
   const [refreshing, setRefreshing] = useState(false);
   const [analytics, setAnalytics] = useState({
     summary: {
-      users: { total: 1250, new: 45, growth: 8.3 },
-      vendors: { total: 45, pending: 3 },
-      products: { total: 2340, pending: 12 },
-      orders: { total: 890, pending: 34 },
-      revenue: { total: 4560000, growth: 12.5 }
+      users: { total: 0, new: 0, growth: 0 },
+      vendors: { total: 0, pending: 0 },
+      products: { total: 0, pending: 0 },
+      orders: { total: 0, pending: 0 },
+      revenue: { total: 0, growth: 0 }
     },
-    monthlyRevenue: [
-      { month: 'Jan', revenue: 450000 },
-      { month: 'Feb', revenue: 520000 },
-      { month: 'Mar', revenue: 480000 },
-      { month: 'Apr', revenue: 610000 },
-      { month: 'May', revenue: 580000 },
-      { month: 'Jun', revenue: 650000 }
-    ],
-    categories: [
-      { name: 'Electronics', count: 30 },
-      { name: 'Fashion', count: 25 },
-      { name: 'Home', count: 20 },
-      { name: 'Sports', count: 15 },
-      { name: 'Books', count: 10 }
-    ],
-    recentOrders: [
-      { id: 'ORD-001', total: 25000, status: 'delivered', customer_name: 'John Doe', created_at: new Date() },
-      { id: 'ORD-002', total: 45000, status: 'processing', customer_name: 'Jane Smith', created_at: new Date() },
-      { id: 'ORD-003', total: 15000, status: 'pending', customer_name: 'Bob Johnson', created_at: new Date() }
-    ],
+    monthlyRevenue: [],
+    categories: [],
+    recentOrders: [],
     metrics: {
-      averageOrderValue: 5120,
-      conversionRate: 3.2,
-      returningCustomers: 45
+      averageOrderValue: 0,
+      conversionRate: null,
+      returningCustomers: 0
     }
   });
 
-  useEffect(() => {
-    fetchAnalytics();
-  }, []);
-
-  const fetchAnalytics = async (showToast = false) => {
+  const fetchAnalytics = useCallback(async (showToast = false) => {
     if (showToast) setRefreshing(true);
     setError(null);
-    
+
     try {
       console.log('📊 Fetching analytics data...');
-      
-      // Try to fetch from API
-      try {
-        const response = await adminAPI.getAnalytics();
-        console.log('Analytics response:', response);
-        
-        if (response.data && response.data.success && response.data.data) {
-          const apiData = response.data.data;
-          setAnalytics(prev => ({
-            summary: {
-              users: { 
-                total: apiData.summary?.users?.total ?? prev.summary.users.total,
-                new: apiData.summary?.users?.new ?? prev.summary.users.new,
-                growth: apiData.summary?.users?.growth ?? prev.summary.users.growth
-              },
-              vendors: { 
-                total: apiData.summary?.vendors?.total ?? prev.summary.vendors.total,
-                pending: apiData.summary?.vendors?.pending ?? prev.summary.vendors.pending
-              },
-              products: { 
-                total: apiData.summary?.products?.total ?? prev.summary.products.total,
-                pending: apiData.summary?.products?.pending ?? prev.summary.products.pending
-              },
-              orders: { 
-                total: apiData.summary?.orders?.total ?? prev.summary.orders.total,
-                pending: apiData.summary?.orders?.pending ?? prev.summary.orders.pending
-              },
-              revenue: { 
-                total: apiData.summary?.revenue?.total ?? prev.summary.revenue.total,
-                growth: apiData.summary?.revenue?.growth ?? prev.summary.revenue.growth
-              }
-            },
-            monthlyRevenue: apiData.monthlyRevenue || prev.monthlyRevenue,
-            categories: apiData.categories || prev.categories,
-            recentOrders: apiData.recentOrders || prev.recentOrders,
-            metrics: {
-              averageOrderValue: apiData.metrics?.averageOrderValue ?? prev.metrics.averageOrderValue,
-              conversionRate: apiData.metrics?.conversionRate ?? prev.metrics.conversionRate,
-              returningCustomers: apiData.metrics?.returningCustomers ?? prev.metrics.returningCustomers
-            }
-          }));
-          if (showToast) toast.success('Analytics refreshed');
-        } else {
-          console.log('Using demo data - API response format unexpected');
-        }
-      } catch (apiError) {
-        console.log('Using demo data - API error:', apiError.message);
-        // Keep using default mock data
-        if (showToast) toast.info('Using demo analytics data');
+      const response = await adminAPI.getAnalytics();
+      const apiData = response.data?.data;
+      if (!response.data?.success || !apiData) {
+        throw new Error('Unexpected response while loading analytics');
       }
-      
+
+      setAnalytics({
+        summary: {
+          users: {
+            total: apiData.summary?.users?.total ?? 0,
+            new: apiData.summary?.users?.new ?? 0,
+            growth: apiData.summary?.users?.growth ?? 0
+          },
+          vendors: {
+            total: apiData.summary?.vendors?.total ?? 0,
+            pending: apiData.summary?.vendors?.pending ?? 0
+          },
+          products: {
+            total: apiData.summary?.products?.total ?? 0,
+            pending: apiData.summary?.products?.pending ?? 0
+          },
+          orders: {
+            total: apiData.summary?.orders?.total ?? 0,
+            pending: apiData.summary?.orders?.pending ?? 0
+          },
+          revenue: {
+            total: apiData.summary?.revenue?.total ?? 0,
+            growth: apiData.summary?.revenue?.growth ?? 0
+          }
+        },
+        monthlyRevenue: Array.isArray(apiData.monthlyRevenue) ? apiData.monthlyRevenue : [],
+        categories: Array.isArray(apiData.categories) ? apiData.categories : [],
+        recentOrders: Array.isArray(apiData.recentOrders) ? apiData.recentOrders : [],
+        metrics: {
+          averageOrderValue: apiData.metrics?.averageOrderValue ?? 0,
+          conversionRate: apiData.metrics?.conversionRate ?? null,
+          returningCustomers: apiData.metrics?.returningCustomers ?? 0
+        }
+      });
+      if (showToast) toast.success('Analytics refreshed');
     } catch (err) {
       console.error('Failed to load analytics:', err);
-      setError('Could not load analytics data. Using demo data instead.');
+      setError('Could not load analytics data. Please try again.');
+      if (showToast) toast.error('Failed to refresh analytics');
     } finally {
       setRefreshing(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchAnalytics();
+  }, [fetchAnalytics]);
 
   // Safe formatting function
   const formatCurrency = (value) => {
@@ -154,16 +127,18 @@ function AdminAnalytics() {
             onClick={() => fetchAnalytics(true)}
             disabled={refreshing}
           >
-            <FaSync className={refreshing ? 'spin' : ''} />
+            <FaSync />
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </button>
         </div>
 
-        {/* Demo Data Notice */}
         {error && (
-          <Alert variant="info" className="mb-4" dismissible onClose={() => setError(null)}>
+          <Alert variant="danger" className="mb-4" dismissible onClose={() => setError(null)}>
             <FaExclamationTriangle className="me-2" />
             {error}
+            <button type="button" className="btn btn-link p-0 ms-2" onClick={() => fetchAnalytics(true)}>
+              Retry
+            </button>
           </Alert>
         )}
 
@@ -278,7 +253,9 @@ function AdminAnalytics() {
                 <h6 className="mb-0">Category Distribution</h6>
               </Card.Header>
               <Card.Body>
-                {(analytics.categories || []).map((category, index) => (
+                {analytics.categories.length === 0 ? (
+                  <p className="text-muted mb-0">No category data available.</p>
+                ) : analytics.categories.map((category, index) => (
                   <div key={index} className="mb-3">
                     <div className="d-flex justify-content-between align-items-center mb-1">
                       <small className="text-muted">{category.name}</small>
@@ -318,7 +295,9 @@ function AdminAnalytics() {
                         </tr>
                       </thead>
                     <tbody>
-                      {(analytics.recentOrders || []).map(order => (
+                      {analytics.recentOrders.length === 0 ? (
+                        <tr><td colSpan="5" className="text-center text-muted py-4">No recent orders.</td></tr>
+                      ) : analytics.recentOrders.map(order => (
                         <tr key={order.id}>
                            <td className="fw-medium">#{order.id}</td>
                           <td>{order.customer_name}</td>
@@ -364,7 +343,9 @@ function AdminAnalytics() {
                   <FaChartLine className="text-success" size={24} />
                 </div>
                 <h6 className="text-muted mb-2">Conversion Rate</h6>
-                <h3 className="mb-0 text-success">{analytics.metrics?.conversionRate || 0}%</h3>
+                <h3 className="mb-0 text-success">
+                  {analytics.metrics?.conversionRate == null ? '—' : `${analytics.metrics.conversionRate}%`}
+                </h3>
               </Card.Body>
             </Card>
           </Col>

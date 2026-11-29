@@ -10,7 +10,6 @@ import {
   FaShoppingBag,
   FaHeart,
   FaStar,
-  FaSpinner,
   FaPhone,
   FaMapMarkerAlt
 } from 'react-icons/fa';

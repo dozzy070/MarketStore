@@ -165,8 +165,7 @@ function NotificationBell() {
 
         {loading && notifications.length === 0 ? (
           <div className="text-center py-4">
-            <div className="spinner-border spinner-border-sm text-primary" />
-            <p className="text-muted small mt-2 mb-0">Loading...</p>
+            <p className="text-muted small mb-0">Loading notifications...</p>
           </div>
         ) : notifications.length === 0 ? (
           <div className="text-center py-4">
