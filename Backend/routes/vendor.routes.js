@@ -469,7 +469,10 @@ router.get('/products', async (req, res) => {
     
   } catch (error) {
     console.error('Products fetch error:', error);
-    res.json([]);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch vendor products'
+    });
   } finally {
     client.release();
   }
