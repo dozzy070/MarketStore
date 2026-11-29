@@ -11,7 +11,7 @@ import {
   FaCreditCard // Add this import
 } from 'react-icons/fa';
 import { useAuth } from '../context/AuthContext';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import '../styles/dashboard.css';
 import NotificationBell from './NotificationBell';
 import { adminAPI } from '../services/api';
@@ -183,6 +183,7 @@ function DashboardLayout({ children }) {
     { path: '/vendor/products', icon: FaBox, label: 'Products' },
     { path: '/vendor/products/add', icon: FaPlus, label: 'Add Product' },
     { path: '/vendor/orders', icon: FaShoppingCart, label: 'Orders' },
+    { path: '/user/reviews', icon: FaStar, label: 'Write a Review' },
     { path: '/vendor/payouts', icon: FaWallet, label: 'Payouts' },
   ];
 
@@ -243,7 +244,7 @@ function DashboardLayout({ children }) {
 
   return (
     <div className={`dashboard-wrapper ${darkMode ? 'dark-theme' : ''}`}>
-      <motion.div
+      <Motion.div
         className={`sidebar ${isMobile ? 'mobile' : ''}`}
         animate={{ width: getSidebarWidth(), x: isMobile ? (mobileSidebarOpen ? 0 : '-100%') : 0 }}
         transition={{ duration: 0.3, ease: 'easeInOut' }}
@@ -285,7 +286,7 @@ function DashboardLayout({ children }) {
             const isActive = location.pathname === item.path || 
                             (item.path !== '/' && location.pathname.startsWith(item.path));
             return (
-              <motion.button
+              <Motion.button
                 key={item.path}
                 onClick={() => { navigate(item.path); if (isMobile) closeMobileSidebar(); }}
                 className={`nav-item w-100 text-start ${isActive ? 'active' : ''}`}
@@ -303,7 +304,7 @@ function DashboardLayout({ children }) {
                     )}
                   </>
                 )}
-              </motion.button>
+              </Motion.button>
             );
           })}
         </nav>
@@ -325,11 +326,11 @@ function DashboardLayout({ children }) {
             </button>
           </div>
         )}
-      </motion.div>
+      </Motion.div>
 
       <AnimatePresence>
         {isMobile && mobileSidebarOpen && (
-          <motion.div className="sidebar-overlay" onClick={closeMobileSidebar}
+          <Motion.div className="sidebar-overlay" onClick={closeMobileSidebar}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
         )}
       </AnimatePresence>

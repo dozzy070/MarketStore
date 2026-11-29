@@ -1,7 +1,7 @@
 // frontend/src/components/PaymentModal.jsx
 import React, { useState, useEffect } from 'react';
 import { Modal, Button, Form, Alert, Spinner } from 'react-bootstrap';
-import { FaCreditCard, FaSpinner } from 'react-icons/fa';
+import { FaCreditCard, FaLock } from 'react-icons/fa';
 import { paymentAPI } from '../services/api';
 import toast from 'react-hot-toast';
 
@@ -129,7 +129,7 @@ function PaymentModal({ show, onClose, amount: presetAmount, onSuccess }) {
           <FaCreditCard size={24} className="text-primary me-3" />
           <div><h6 className="mb-0">Pay with Card</h6><small>Visa, Mastercard, Verve</small></div>
         </div>
-        <div className="mt-3 small text-muted"><FaSpinner className="me-1" /> Secure payment by Paystack</div>
+        <div className="mt-3 small text-muted"><FaLock className="me-1" /> Secure payment by Paystack</div>
       </Modal.Body>
       <Modal.Footer>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>

@@ -19,10 +19,10 @@ import {
   FaSpinner
 } from 'react-icons/fa';
 import DashboardLayout from '../../components/DashboardLayout';
-import { reviewAPI, orderAPI, productAPI } from '../../services/api';
+import { reviewAPI, orderAPI } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 
 // Custom Rating Component
 const Rating = ({ value, onChange, readonly = false, size = 24 }) => {
@@ -103,12 +103,12 @@ function UserReviews() {
   const fetchReviews = async (showToast = false) => {
     if (showToast) setRefreshing(true);
     setError(null);
+    let reviewsData = [];
     
     try {
       console.log('📊 Fetching user reviews...');
       
       const response = await reviewAPI.getReviews({ user_id: user?.id });
-      let reviewsData = [];
       
       if (response.data) {
         if (Array.isArray(response.data)) {
@@ -130,14 +130,12 @@ function UserReviews() {
         if (showToast) toast.success('Reviews refreshed');
       }
       
-      // After fetching reviews, fetch purchasable products
-      await fetchPurchasableProducts(reviewsData);
-      
     } catch (err) {
       console.error('Failed to load reviews:', err);
       setError('Failed to load reviews. Please try again later.');
       if (showToast) toast.error('Failed to load reviews');
     } finally {
+      await fetchPurchasableProducts(reviewsData);
       setRefreshing(false);
     }
   };
@@ -459,7 +457,6 @@ function UserReviews() {
             <Button 
               variant="primary" 
               onClick={() => setShowAddModal(true)}
-              disabled={!hasProductsToReview || loadingProducts}
             >
               <FaPlus className="me-2" /> Write a Review
               {hasProductsToReview && purchasedProducts.length > 0 && (
@@ -626,7 +623,7 @@ function UserReviews() {
           <Row className="g-4">
             {filteredReviews.map((review, index) => (
               <Col key={review.id} md={6}>
-                <motion.div
+                <Motion.div
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.05 }}
@@ -717,7 +714,7 @@ function UserReviews() {
                       </Row>
                     </Card.Body>
                   </Card>
-                </motion.div>
+                </Motion.div>
               </Col>
             ))}
           </Row>

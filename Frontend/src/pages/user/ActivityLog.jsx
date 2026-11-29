@@ -1,6 +1,6 @@
 // frontend/src/pages/ActivityLog.jsx - No Spinners, No Mock Data
 import React, { useState, useEffect } from 'react';
-import { Container, Row, Col, Card, Badge, Button, Form, InputGroup, Alert } from 'react-bootstrap';
+import { Row, Col, Card, Badge, Button, Form, InputGroup, Alert, Modal } from 'react-bootstrap';
 import { 
   FaHistory, 
   FaUser, 
@@ -33,6 +33,8 @@ function ActivityLog() {
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
   const [error, setError] = useState(null);
   const [exporting, setExporting] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [showClearModal, setShowClearModal] = useState(false);
 
   useEffect(() => {
     fetchActivities();
@@ -104,7 +106,7 @@ function ActivityLog() {
     setExporting(true);
     try {
       const response = await activityAPI.exportActivities({
-        filter,
+        type: filter,
         search,
         startDate: dateRange.start,
         endDate: dateRange.end
@@ -127,6 +129,21 @@ function ActivityLog() {
       toast.error('Failed to export activity log');
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleClearLog = async () => {
+    setClearing(true);
+    try {
+      await activityAPI.clearActivities();
+      setActivities([]);
+      setShowClearModal(false);
+      toast.success('Activity log cleared');
+    } catch (error) {
+      console.error('Failed to clear activity log:', error);
+      toast.error(error.response?.data?.message || 'Failed to clear activity log');
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -290,6 +307,13 @@ function ActivityLog() {
                 <FaFileExport className="me-2" /> Export Log
               </>
             )}
+          </Button>
+          <Button
+            variant="outline-danger"
+            onClick={() => setShowClearModal(true)}
+            disabled={clearing || activities.length === 0}
+          >
+            Clear Log
           </Button>
         </div>
       </div>
@@ -502,6 +526,23 @@ function ActivityLog() {
           </Card.Footer>
         )}
       </Card>
+
+      <Modal show={showClearModal} onHide={() => setShowClearModal(false)} centered>
+        <Modal.Header closeButton>
+          <Modal.Title>Clear activity log?</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          This permanently deletes all activity history for your account.
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setShowClearModal(false)} disabled={clearing}>
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={handleClearLog} disabled={clearing}>
+            {clearing ? 'Clearing...' : 'Clear Log'}
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       <style>{`
         .timeline-item:last-child .timeline-line {

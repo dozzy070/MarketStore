@@ -1,10 +1,8 @@
 // backend/services/emailService.js
 import nodemailer from 'nodemailer';
 import crypto from 'crypto';
-import dns from "dns";
-
-// 🔥 FORCE IPv4 for nodemailer's DNS resolution
-dns.setDefaultResultOrder("ipv4first");
+import dns from 'dns';
+import net from 'net';
 
 // Frontend URL
 const FRONTEND_URL = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
@@ -20,25 +18,37 @@ console.log('EMAIL_USER:', process.env.EMAIL_USER ? '✅ set' : '❌ missing');
 console.log('EMAIL_PASS:', process.env.EMAIL_PASS ? '✅ set' : '❌ missing');
 console.log('EMAIL_FROM:', process.env.EMAIL_FROM ? '✅ set' : '❌ missing');
 
-// =====================
-// Custom lookup to force IPv4
-// =====================
-const ipv4Lookup = (hostname, options, callback) => {
-  dns.lookup(hostname, { family: 4 }, callback);
+const connectOverIPv4 = ({ host, port }, callback) => {
+  dns.lookup(host, { family: 4 }, (lookupError, address) => {
+    if (lookupError) {
+      callback(lookupError);
+      return;
+    }
+
+    const socket = net.connect({ host: address, port });
+    const handleError = (error) => callback(error);
+    const handleConnect = () => {
+      socket.removeListener('error', handleError);
+      callback(null, { connection: socket });
+    };
+
+    socket.once('error', handleError);
+    socket.once('connect', handleConnect);
+  });
 };
 
 // =====================
-// Email transporter (Gmail SMTP with IPv4 forced)
+// Resolve and connect to an IPv4 address for each SMTP session.
 // =====================
 export const transporter = nodemailer.createTransport({
   host: process.env.EMAIL_HOST,
   port: parseInt(process.env.EMAIL_PORT, 10),
   secure: process.env.EMAIL_PORT === '465',
+  getSocket: connectOverIPv4,
   auth: {
     user: process.env.EMAIL_USER,
     pass: process.env.EMAIL_PASS,
   },
-  lookup: ipv4Lookup,   // ← forces IPv4 resolution
 });
 
 // Verify transporter

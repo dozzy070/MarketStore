@@ -180,6 +180,7 @@ export const activityAPI = {
   getActivities: (params) => api.get('/activity', { params }),
   getActivity: (id) => api.get(`/activity/${id}`),
   exportActivities: (params) => api.get('/activity/export', { params, responseType: 'blob' }),
+  clearActivities: () => api.delete('/activity'),
   logActivity: (data) => api.post('/activity', data),
 };
 

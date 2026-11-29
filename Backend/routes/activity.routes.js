@@ -7,12 +7,14 @@ const router = express.Router();
 
 // Get user activities
 router.get('/', authenticate, async (req, res) => {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     const { limit = 50, offset = 0, type, startDate, endDate } = req.query;
     
     let query = `
-      SELECT * FROM activity_logs 
+      SELECT activity_logs.*, created_at AS timestamp, ip_address AS ip
+      FROM activity_logs
       WHERE user_id = $1
     `;
     const params = [req.user.id];
@@ -31,7 +33,7 @@ router.get('/', authenticate, async (req, res) => {
     }
     
     if (endDate) {
-      query += ` AND created_at <= $${paramIndex}`;
+      query += ` AND created_at < $${paramIndex}::date + interval '1 day'`;
       params.push(endDate);
       paramIndex++;
     }
@@ -55,7 +57,7 @@ router.get('/', authenticate, async (req, res) => {
     console.error('Error fetching activities:', error);
     res.status(500).json({ success: false, message: 'Failed to fetch activities' });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
@@ -80,9 +82,10 @@ export const logActivity = async (userId, type, description, details = null, req
 
 // Export activities
 router.get('/export', authenticate, async (req, res) => {
-  const client = await pool.connect();
+  let client;
   try {
-    const { type, startDate, endDate } = req.query;
+    client = await pool.connect();
+    const { type, search, startDate, endDate } = req.query;
     
     let query = `
       SELECT type, description, details, ip_address, user_agent, created_at 
@@ -97,7 +100,13 @@ router.get('/export', authenticate, async (req, res) => {
       params.push(type);
       paramIndex++;
     }
-    
+
+    if (search) {
+      query += ` AND (description ILIKE $${paramIndex} OR details ILIKE $${paramIndex})`;
+      params.push(`%${search}%`);
+      paramIndex++;
+    }
+
     if (startDate) {
       query += ` AND created_at >= $${paramIndex}`;
       params.push(startDate);
@@ -105,7 +114,7 @@ router.get('/export', authenticate, async (req, res) => {
     }
     
     if (endDate) {
-      query += ` AND created_at <= $${paramIndex}`;
+      query += ` AND created_at < $${paramIndex}::date + interval '1 day'`;
       params.push(endDate);
       paramIndex++;
     }
@@ -116,22 +125,21 @@ router.get('/export', authenticate, async (req, res) => {
     
     // Convert to CSV
     const headers = ['Type', 'Description', 'Details', 'IP Address', 'User Agent', 'Timestamp'];
-    const csvRows = [headers];
-    
-    result.rows.forEach(row => {
-      csvRows.push([
+    const escapeCsvCell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const csvRows = [
+      headers.map(escapeCsvCell).join(','),
+      ...result.rows.map((row) => [
         row.type,
         row.description,
-        row.details || '',
-        row.ip_address || '',
-        row.user_agent || '',
-        new Date(row.created_at).toISOString()
-      ]);
-    });
-    
-    const csv = csvRows.map(row => row.join(',')).join('\n');
-    
-    res.setHeader('Content-Type', 'text/csv');
+        row.details,
+        row.ip_address,
+        row.user_agent,
+        row.created_at ? new Date(row.created_at).toISOString() : ''
+      ].map(escapeCsvCell).join(','))
+    ];
+    const csv = csvRows.join('\n');
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename=activity-log-${Date.now()}.csv`);
     res.send(csv);
     
@@ -139,7 +147,29 @@ router.get('/export', authenticate, async (req, res) => {
     console.error('Error exporting activities:', error);
     res.status(500).json({ success: false, message: 'Failed to export activities' });
   } finally {
-    client.release();
+    if (client) client.release();
+  }
+});
+
+router.delete('/', authenticate, async (req, res) => {
+  let client;
+  try {
+    client = await pool.connect();
+    const result = await client.query(
+      'DELETE FROM activity_logs WHERE user_id = $1',
+      [req.user.id]
+    );
+
+    res.json({
+      success: true,
+      message: 'Activity log cleared',
+      deletedCount: result.rowCount
+    });
+  } catch (error) {
+    console.error('Error clearing activities:', error);
+    res.status(500).json({ success: false, message: 'Failed to clear activity log' });
+  } finally {
+    if (client) client.release();
   }
 });
 

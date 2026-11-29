@@ -248,8 +248,9 @@ router.get('/:id', async (req, res) => {
  * Get products with filters (for search/category pages)
  */
 router.get('/', async (req, res) => {
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await ensureStoreSchema();
     const { category, search, minPrice, maxPrice, sort = 'newest', limit = 20, offset = 0 } = req.query;
     
@@ -262,7 +263,10 @@ router.get('/', async (req, res) => {
     `);
     
     if (!tableCheck.rows[0].exists) {
-      return res.json({ success: true, products: [], pagination: { total: 0, limit: 20, offset: 0, pages: 0 } });
+      return res.status(503).json({
+        success: false,
+        message: 'Product catalog is not initialized'
+      });
     }
     
     const hasStatus = await columnExists(client, 'products', 'status');
@@ -423,9 +427,9 @@ router.get('/', async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching products:', error);
-    res.json({ success: true, products: [] });
+    res.status(500).json({ success: false, message: 'Failed to fetch products' });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
