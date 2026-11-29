@@ -426,7 +426,7 @@ function MyStore() {
           className="position-relative" 
           style={{ 
             height: '200px', 
-            background: store.store_banner 
+            backgroundImage: store.store_banner
               ? `url(${store.store_banner})` 
               : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
             backgroundSize: 'cover',
