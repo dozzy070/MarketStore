@@ -77,11 +77,24 @@ const allowedOrigins = [
   'https://market-store-flax.vercel.app',   // your Vercel URL
 ];
 
+const isAllowedOrigin = (origin) => {
+  if (allowedOrigins.includes(origin)) return true;
+
+  try {
+    const url = new URL(origin);
+    return url.protocol === 'https:' &&
+      !url.port &&
+      /^market-store-[a-z0-9-]+-dozzy070s-projects\.vercel\.app$/i.test(url.hostname);
+  } catch {
+    return false;
+  }
+};
+
 app.use(cors({
   origin: function (origin, callback) {
     // Allow requests with no origin (like mobile apps or curl)
     if (!origin) return callback(null, true);
-    if (allowedOrigins.includes(origin)) {
+    if (isAllowedOrigin(origin)) {
       callback(null, true);
     } else {
       console.warn(`CORS blocked origin: ${origin}`);
