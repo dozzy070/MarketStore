@@ -214,8 +214,8 @@ function LandingPage() {
   }, []);
 
   useEffect(() => {
+    loadStores();
     if (isAuthenticated) {
-      loadStores();
       const fetchWishlist = async () => {
         try {
           const response = await userAPI.getWishlist();
@@ -235,16 +235,8 @@ function LandingPage() {
       return;
     }
 
-    setStores([]);
     setWishlist([]);
     localStorage.removeItem('wishlist');
-    setStoresError(false);
-    setStoreStats({
-      total_stores: 0,
-      total_products: 0,
-      total_reviews: 0,
-      average_rating: 0
-    });
   }, [isAuthenticated]);
 
   // Debounced search
@@ -602,8 +594,8 @@ function LandingPage() {
                   </Motion.div>
                   <Motion.div className="hero-float-card hero-float-card-2" animate={{ y: [0, 10, 0] }} transition={{ duration: 3.5, repeat: Infinity, ease: 'easeInOut' }}>
                     <FaStar className="text-gold me-2" />
-                    <strong>{storeStats.average_rating > 0 ? `${storeStats.average_rating.toFixed(1)}/5` : 'Shopper favorites'}</strong>
-                    {storeStats.total_reviews > 0 && ` — ${storeStats.total_reviews.toLocaleString()} reviews`}
+                    <strong>{storeStats.average_rating > 0 ? `${storeStats.average_rating.toFixed(1)}/5` : 'No ratings yet'}</strong>
+                    {` — ${storeStats.total_reviews.toLocaleString()} reviews`}
                   </Motion.div>
                 </Motion.div>
               </Col>
@@ -629,7 +621,7 @@ function LandingPage() {
                   <div>
                     <h4 className="mb-0 fw-bold">
                       {s.key === 'average_rating'
-                        ? storeStats[s.key] > 0 ? `${storeStats[s.key].toFixed(1)}★` : '—'
+                        ? storeStats[s.key] > 0 ? `${storeStats[s.key].toFixed(1)}★` : 'New'
                         : storeStats[s.key].toLocaleString()}
                     </h4>
                     <small className="opacity-75">{s.label}</small>
@@ -997,22 +989,14 @@ function LandingPage() {
               <p className="lead text-muted">Explore stores from approved DoorMart vendors</p>
             </div>
           </Motion.div>
-          {!isAuthenticated ? (
-            <div className="text-center py-4">
-              <p className="text-muted">Sign in or create an account to browse approved vendor stores.</p>
-              <div className="d-flex justify-content-center gap-2">
-                <Button variant="outline-primary" onClick={() => navigate('/login')}>Sign In</Button>
-                <Button className="btn-primary-gradient" onClick={() => navigate('/register')}>Register</Button>
-              </div>
-            </div>
-          ) : storesError ? (
+          {storesError ? (
             <Alert variant="warning" className="text-center">
               Stores are temporarily unavailable.
               <Button variant="link" onClick={loadStores}>Try again</Button>
             </Alert>
           ) : stores.length === 0 ? (
             <div className="text-center py-4">
-              <p className="text-muted">Approved stores will appear here when vendors are approved.</p>
+              <p className="text-muted">Published stores will appear here when vendors make them public.</p>
               <Button as={Link} to="/stores" variant="outline-primary">Browse Stores</Button>
             </div>
           ) : (

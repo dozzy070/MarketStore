@@ -88,17 +88,16 @@ router.get('/public', async (req, res) => {
     query += `, p.category_id, p.vendor_id, p.created_at`;
     query += `, c.name as category_name, u.full_name as vendor_name`;
     query += ` FROM products p`;
-    query += ` INNER JOIN vendor_stores vs ON vs.vendor_id = p.vendor_id AND vs.status = 'active'`;
     query += ` INNER JOIN users u ON u.id = p.vendor_id AND (u.role = 'vendor' OR u.is_vendor = true)`;
     query += ` LEFT JOIN LATERAL (
       SELECT status FROM vendor_applications
       WHERE user_id = u.id
-      ORDER BY created_at DESC
+      ORDER BY created_at DESC, id DESC
       LIMIT 1
     ) va ON true`;
     query += ` LEFT JOIN categories c ON p.category_id = c.id`;
     query += ` WHERE 1=1`;
-    query += ` AND COALESCE(va.status, CASE WHEN u.verified THEN 'approved' ELSE 'pending' END) = 'approved'`;
+    query += ` AND (u.verified = true OR va.status = 'approved')`;
     
     // Add status filter if column exists
     if (hasStatus) {
@@ -155,6 +154,8 @@ router.get('/:id', async (req, res) => {
     const hasReviewCount = await columnExists(client, 'products', 'review_count');
     const hasDiscount = await columnExists(client, 'products', 'discount');
     const hasOriginalPrice = await columnExists(client, 'products', 'original_price');
+    const hasStatus = await columnExists(client, 'products', 'status');
+    const hasPublished = await columnExists(client, 'products', 'published');
     
     let query = `
       SELECT 
@@ -186,17 +187,22 @@ router.get('/:id', async (req, res) => {
     query += `, p.category_id, p.vendor_id, p.created_at`;
     query += `, c.name as category_name, u.full_name as vendor_name`;
     query += ` FROM products p`;
-    query += ` INNER JOIN vendor_stores vs ON vs.vendor_id = p.vendor_id AND vs.status = 'active'`;
     query += ` INNER JOIN users u ON u.id = p.vendor_id AND (u.role = 'vendor' OR u.is_vendor = true)`;
     query += ` LEFT JOIN LATERAL (
       SELECT status FROM vendor_applications
       WHERE user_id = u.id
-      ORDER BY created_at DESC
+      ORDER BY created_at DESC, id DESC
       LIMIT 1
     ) va ON true`;
     query += ` LEFT JOIN categories c ON p.category_id = c.id`;
     query += ` WHERE p.id = $1`;
-    query += ` AND COALESCE(va.status, CASE WHEN u.verified THEN 'approved' ELSE 'pending' END) = 'approved'`;
+    query += ` AND (u.verified = true OR va.status = 'approved')`;
+    if (hasStatus) {
+      query += ` AND (p.status = 'published' OR p.status IS NULL)`;
+    }
+    if (hasPublished) {
+      query += ` AND (p.published = true OR p.published IS NULL)`;
+    }
     
     const result = await client.query(query, [id]);
     
@@ -292,16 +298,15 @@ router.get('/', async (req, res) => {
     query += `, p.category_id, p.vendor_id, p.created_at`;
     query += `, c.name as category_name`;
     query += ` FROM products p`;
-    query += ` INNER JOIN vendor_stores vs ON vs.vendor_id = p.vendor_id AND vs.status = 'active'`;
     query += ` INNER JOIN users u ON u.id = p.vendor_id AND (u.role = 'vendor' OR u.is_vendor = true)`;
     query += ` LEFT JOIN LATERAL (
       SELECT status FROM vendor_applications
       WHERE user_id = u.id
-      ORDER BY created_at DESC
+      ORDER BY created_at DESC, id DESC
       LIMIT 1
     ) va ON true`;
     query += ` LEFT JOIN categories c ON p.category_id = c.id`;
-    query += ` WHERE COALESCE(va.status, CASE WHEN u.verified THEN 'approved' ELSE 'pending' END) = 'approved'`;
+    query += ` WHERE (u.verified = true OR va.status = 'approved')`;
     
     const params = [];
     let paramIndex = 1;
@@ -366,7 +371,6 @@ router.get('/', async (req, res) => {
     let countQuery = `
       SELECT COUNT(*) as total
       FROM products p
-      INNER JOIN vendor_stores vs ON vs.vendor_id = p.vendor_id AND vs.status = 'active'
       INNER JOIN users u ON u.id = p.vendor_id AND (u.role = 'vendor' OR u.is_vendor = true)
       LEFT JOIN LATERAL (
         SELECT status FROM vendor_applications
@@ -374,7 +378,7 @@ router.get('/', async (req, res) => {
         ORDER BY created_at DESC
         LIMIT 1
       ) va ON true
-      WHERE COALESCE(va.status, CASE WHEN u.verified THEN 'approved' ELSE 'pending' END) = 'approved'
+      WHERE (u.verified = true OR va.status = 'approved')
     `;
     
     const countParams = [];

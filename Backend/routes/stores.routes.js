@@ -126,12 +126,12 @@ router.patch('/me/publish', authenticate, async (req, res) => {
     }
 
     const store = storeResult.rows[0];
-    if (!store.store_name?.trim() || !store.tagline?.trim() || !store.store_description?.trim()) {
+    if (!store.store_name?.trim() || !store.store_description?.trim()) {
       await client.query('ROLLBACK');
       transactionStarted = false;
       return res.status(400).json({
         success: false,
-        message: 'Please fill in your store name, tagline, and description before publishing.'
+        message: 'Please fill in your store name and description before publishing.'
       });
     }
 
@@ -172,81 +172,55 @@ router.get('/', async (req, res) => {
       [limit]
     );
     const stats = await client.query(`
+      WITH approved_vendors AS (
+        SELECT u.id
+        FROM users u
+        LEFT JOIN LATERAL (
+          SELECT status
+          FROM vendor_applications
+          WHERE user_id = u.id
+          ORDER BY created_at DESC, id DESC
+          LIMIT 1
+        ) va ON true
+        WHERE (u.role = 'vendor' OR u.is_vendor = true)
+          AND (u.verified = true OR va.status = 'approved')
+      ),
+      public_products AS (
+        SELECT p.*
+        FROM products p
+        JOIN approved_vendors av ON av.id = p.vendor_id
+        WHERE 1=1 ${productFilters}
+      )
       SELECT
-        COUNT(*)::int AS total_stores,
-        COUNT(*) FILTER (WHERE COALESCE(va.status = 'approved', u.verified, false))::int AS verified_stores,
-        COALESCE(SUM((
-          SELECT COUNT(*)
-          FROM products p
-          WHERE p.vendor_id = u.id ${productFilters}
-        )), 0)::int AS total_products,
+        (
+          SELECT COUNT(*)::int
+          FROM approved_vendors av
+          JOIN vendor_stores vs ON vs.vendor_id = av.id
+          WHERE COALESCE(vs.status, 'active') <> 'suspended'
+        ) AS total_stores,
+        (
+          SELECT COUNT(*)::int
+          FROM public_products
+        ) AS total_products,
         (
           SELECT COUNT(DISTINCT o.id)
           FROM orders o
           JOIN order_items oi ON oi.order_id = o.id
-          JOIN products p ON p.id = oi.product_id
-          JOIN users ou ON ou.id = p.vendor_id
-          JOIN vendor_stores ovs ON ovs.vendor_id = ou.id AND ovs.status = 'active'
-          LEFT JOIN LATERAL (
-            SELECT status
-            FROM vendor_applications
-            WHERE user_id = ou.id
-            ORDER BY created_at DESC, id DESC
-            LIMIT 1
-          ) ova ON true
+          JOIN public_products p ON p.id = oi.product_id
           WHERE o.status IN ('delivered', 'completed')
-            AND (ou.role = 'vendor' OR ou.is_vendor = true)
-            AND COALESCE(ova.status, CASE WHEN ou.verified THEN 'approved' ELSE 'pending' END) = 'approved'
         )::int AS total_completed_orders,
         COALESCE((
           SELECT AVG(r.rating)
           FROM reviews r
-          JOIN products p ON p.id = r.product_id
-          JOIN users ru ON ru.id = p.vendor_id
-          JOIN vendor_stores rvs ON rvs.vendor_id = ru.id AND rvs.status = 'active'
-          LEFT JOIN LATERAL (
-            SELECT status
-            FROM vendor_applications
-            WHERE user_id = ru.id
-            ORDER BY created_at DESC, id DESC
-            LIMIT 1
-          ) rva ON true
+          JOIN public_products p ON p.id = r.product_id
           WHERE r.status = 'approved'
-            AND (ru.role = 'vendor' OR ru.is_vendor = true)
-            AND COALESCE(rva.status, CASE WHEN ru.verified THEN 'approved' ELSE 'pending' END) = 'approved'
         ), 0)::numeric(4, 2) AS average_rating,
         (
           SELECT COUNT(*)
           FROM reviews r
-          JOIN products p ON p.id = r.product_id
-          JOIN users ru ON ru.id = p.vendor_id
-          JOIN vendor_stores rvs ON rvs.vendor_id = ru.id AND rvs.status = 'active'
-          LEFT JOIN LATERAL (
-            SELECT status
-            FROM vendor_applications
-            WHERE user_id = ru.id
-            ORDER BY created_at DESC, id DESC
-            LIMIT 1
-          ) rva ON true
+          JOIN public_products p ON p.id = r.product_id
           WHERE r.status = 'approved'
-            AND (ru.role = 'vendor' OR ru.is_vendor = true)
-            AND COALESCE(rva.status, CASE WHEN ru.verified THEN 'approved' ELSE 'pending' END) = 'approved'
         )::int AS total_reviews
-      FROM users u
-      LEFT JOIN LATERAL (
-        SELECT status
-        FROM vendor_applications
-        WHERE user_id = u.id
-        ORDER BY created_at DESC, id DESC
-        LIMIT 1
-      ) va ON true
-      WHERE (u.role = 'vendor' OR u.is_vendor = true)
-        AND COALESCE(va.status, CASE WHEN u.verified THEN 'approved' ELSE 'pending' END) = 'approved'
-        AND EXISTS (
-          SELECT 1
-          FROM vendor_stores active_store
-          WHERE active_store.vendor_id = u.id AND active_store.status = 'active'
-        )
     `);
 
     res.json({
