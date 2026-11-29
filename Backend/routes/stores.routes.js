@@ -159,7 +159,7 @@ router.patch('/me/publish', authenticate, async (req, res) => {
   }
 });
 
-router.get('/', authenticate, async (req, res) => {
+router.get('/', async (req, res) => {
   let client;
   try {
     await ensureStoreSchema();
@@ -262,7 +262,7 @@ router.get('/', authenticate, async (req, res) => {
   }
 });
 
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', async (req, res) => {
   let client;
   try {
     await ensureStoreSchema();
