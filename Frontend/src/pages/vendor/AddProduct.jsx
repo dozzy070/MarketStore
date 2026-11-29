@@ -13,7 +13,7 @@ import {
   FaExclamationTriangle
 } from 'react-icons/fa';
 import DashboardLayout from '../../components/DashboardLayout';
-import { productAPI, categoryAPI } from '../../services/api';
+import { productAPI, vendorAPI, categoryAPI } from '../../services/api';
 import toast from 'react-hot-toast';
 
 function AddProduct() {
@@ -209,8 +209,8 @@ function AddProduct() {
         response = await productAPI.updateProduct(id, formDataToSend);
         toast.success('Product updated successfully!');
       } else {
-        response = await productAPI.createProduct(formDataToSend);
-        toast.success('Product added successfully!');
+        response = await vendorAPI.createProduct(formDataToSend);
+        toast.success(response.data?.message || 'Product submitted successfully!');
       }
 
       setSuccess(true);

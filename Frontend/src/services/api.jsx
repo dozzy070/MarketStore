@@ -83,7 +83,9 @@ export const vendorAPI = {
   // Products
   getProducts: (params) => api.get('/vendor/products', { params }),
   getProduct: (id) => api.get(`/vendor/products/${id}`),
-  createProduct: (data) => api.post('/vendor/products', data),
+  createProduct: (data) => api.post('/vendor/products', data, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  }),
   updateProduct: (id, data) => api.put(`/vendor/products/${id}`, data),
   deleteProduct: (id) => api.delete(`/vendor/products/${id}`),
   updateProductStatus: (id, status) => api.put(`/vendor/products/${id}/status`, { status }),

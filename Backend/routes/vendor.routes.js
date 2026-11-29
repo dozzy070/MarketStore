@@ -12,6 +12,7 @@ import { ensureStoreSchema, getVendorStore } from '../models/store.model.js';
 const router = express.Router();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const storeUploadDirectory = path.join(__dirname, '..', 'uploads', 'stores');
+const productUploadDirectory = path.join(__dirname, '..', 'uploads', 'products');
 const imageExtensions = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -26,6 +27,25 @@ const storeImageStorage = multer.diskStorage({
     callback(null, `${req.user.id}-${randomUUID()}${imageExtensions[file.mimetype]}`);
   }
 });
+const productImageStorage = multer.diskStorage({
+  destination: (req, file, callback) => {
+    fs.mkdir(productUploadDirectory, { recursive: true })
+      .then(() => callback(null, productUploadDirectory), callback);
+  },
+  filename: (req, file, callback) => {
+    callback(null, `${req.user.id}-${randomUUID()}${imageExtensions[file.mimetype]}`);
+  }
+});
+const uploadProductImage = multer({
+  storage: productImageStorage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, callback) => {
+    if (!imageExtensions[file.mimetype]) {
+      return callback(new Error('Only JPEG, PNG, and WebP images are allowed.'));
+    }
+    callback(null, true);
+  }
+}).single('image');
 
 const createStoreImageUpload = (fieldName, maxFileSize) => {
   const upload = multer({
@@ -437,6 +457,85 @@ router.put('/orders/:id/status', async (req, res) => {
     res.status(500).json({ error: 'Failed to update order status' });
   } finally {
     client.release();
+  }
+});
+
+/**
+ * POST /api/vendor/products
+ */
+router.post('/products', (req, res, next) => {
+  uploadProductImage(req, res, (error) => {
+    if (error) {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+    next();
+  });
+}, async (req, res) => {
+  let client;
+  try {
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    const price = Number(req.body.price);
+    const categoryId = Number(req.body.category_id);
+    const stockQuantity = Number(req.body.stock_quantity ?? 0);
+    const published = req.body.published === true || req.body.published === 'true';
+
+    if (!name || !Number.isFinite(price) || price <= 0 ||
+        !Number.isInteger(categoryId) || categoryId <= 0 ||
+        !Number.isInteger(stockQuantity) || stockQuantity < 0) {
+      if (req.file) await fs.unlink(req.file.path);
+      return res.status(400).json({
+        success: false,
+        message: 'A name, positive price, valid category, and non-negative stock quantity are required'
+      });
+    }
+
+    const backendUrl = process.env.BACKEND_URL || process.env.API_URL || `${req.protocol}://${req.get('host')}`;
+    const imageUrl = req.file
+      ? new URL(`/uploads/products/${req.file.filename}`, backendUrl).toString()
+      : null;
+
+    client = await pool.connect();
+    const categoryResult = await client.query('SELECT id FROM categories WHERE id = $1', [categoryId]);
+    if (!categoryResult.rows.length) {
+      if (req.file) await fs.unlink(req.file.path);
+      return res.status(400).json({ success: false, message: 'Selected category does not exist' });
+    }
+
+    const result = await client.query(`
+      INSERT INTO products (
+        name, price, description, image_url, category_id, vendor_id,
+        stock_quantity, published, status, created_at, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+      RETURNING *
+    `, [
+      name,
+      price,
+      typeof req.body.description === 'string' ? req.body.description.trim() : '',
+      imageUrl,
+      categoryId,
+      req.user.id,
+      stockQuantity,
+      published,
+      published ? 'pending' : 'draft'
+    ]);
+
+    res.status(201).json({
+      success: true,
+      message: published ? 'Product submitted for approval' : 'Product saved as a draft',
+      product: result.rows[0]
+    });
+  } catch (error) {
+    if (req.file) {
+      try {
+        await fs.unlink(req.file.path);
+      } catch (cleanupError) {
+        console.error('Failed to remove unsuccessful product image upload:', cleanupError);
+      }
+    }
+    console.error('Failed to create vendor product:', error);
+    res.status(500).json({ success: false, message: 'Failed to create product' });
+  } finally {
+    client?.release();
   }
 });
 

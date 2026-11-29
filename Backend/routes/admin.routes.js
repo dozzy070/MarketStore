@@ -622,7 +622,7 @@ router.put('/products/:id/approve', async (req, res) => {
   try {
     const result = await client.query(`
       UPDATE products 
-      SET status = 'published', approved = true, updated_at = NOW()
+      SET status = 'published', published = true, updated_at = NOW()
       WHERE id = $1 
       RETURNING *
     `, [id]);

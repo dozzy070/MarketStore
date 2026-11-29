@@ -17,7 +17,7 @@ import {
   FaExclamationTriangle
 } from 'react-icons/fa';
 import DashboardLayout from '../../components/DashboardLayout';
-import { productAPI, categoryAPI } from '../../services/api';
+import { productAPI, vendorAPI, categoryAPI } from '../../services/api';
 import toast from 'react-hot-toast';
 
 function Products() {
@@ -35,6 +35,7 @@ function Products() {
   const [stats, setStats] = useState({
     total: 0,
     published: 0,
+    pending: 0,
     draft: 0,
     outOfStock: 0
   });
@@ -48,7 +49,7 @@ function Products() {
     
     try {
       const [productsRes, categoriesRes] = await Promise.all([
-        productAPI.getProducts(),
+        vendorAPI.getProducts(),
         categoryAPI.getCategories()
       ]);
       
@@ -65,8 +66,9 @@ function Products() {
 
       setStats({
         total: productsArray.length,
-        published: productsArray.filter(p => p?.published).length,
-        draft: productsArray.filter(p => !p?.published).length,
+        published: productsArray.filter(p => p?.status === 'published').length,
+        pending: productsArray.filter(p => p?.status === 'pending').length,
+        draft: productsArray.filter(p => p?.status === 'draft' || (!p?.published && p?.status !== 'pending')).length,
         outOfStock: productsArray.filter(p => (p?.stock_quantity || 0) === 0).length
       });
 
@@ -88,8 +90,9 @@ function Products() {
       
       setStats({
         total: updatedProducts.length,
-        published: updatedProducts.filter(p => p?.published).length,
-        draft: updatedProducts.filter(p => !p?.published).length,
+        published: updatedProducts.filter(p => p?.status === 'published').length,
+        pending: updatedProducts.filter(p => p?.status === 'pending').length,
+        draft: updatedProducts.filter(p => p?.status === 'draft' || (!p?.published && p?.status !== 'pending')).length,
         outOfStock: updatedProducts.filter(p => (p?.stock_quantity || 0) === 0).length
       });
       
@@ -101,28 +104,6 @@ function Products() {
     } finally {
       setDeleting(false);
       setSelectedProduct(null);
-    }
-  };
-
-  const handleTogglePublish = async (product) => {
-    try {
-      await productAPI.updateProduct(product.id, { published: !product.published });
-      const updatedProducts = products.map(p => 
-        p.id === product.id ? { ...p, published: !p.published } : p
-      );
-      setProducts(updatedProducts);
-      
-      setStats({
-        total: updatedProducts.length,
-        published: updatedProducts.filter(p => p?.published).length,
-        draft: updatedProducts.filter(p => !p?.published).length,
-        outOfStock: updatedProducts.filter(p => (p?.stock_quantity || 0) === 0).length
-      });
-      
-      toast.success(`Product ${!product.published ? 'published' : 'unpublished'}`);
-    } catch (error) {
-      console.error('Failed to update product status:', error);
-      toast.error('Failed to update product status');
     }
   };
 
@@ -159,9 +140,11 @@ function Products() {
     }
 
     if (filter === 'published') {
-      filtered = filtered.filter(p => p?.published);
+      filtered = filtered.filter(p => p?.status === 'published');
+    } else if (filter === 'pending') {
+      filtered = filtered.filter(p => p?.status === 'pending');
     } else if (filter === 'draft') {
-      filtered = filtered.filter(p => !p?.published);
+      filtered = filtered.filter(p => p?.status === 'draft' || (!p?.published && p?.status !== 'pending'));
     } else if (filter === 'out') {
       filtered = filtered.filter(p => (p?.stock_quantity || 0) === 0);
     } else if (filter === 'lowstock') {
@@ -194,6 +177,11 @@ function Products() {
           <h4 className="mb-1">Products</h4>
           <p className="text-muted mb-0">
             {filteredProducts.length} products found
+            {stats.pending > 0 && (
+              <Badge bg="warning" text="dark" className="ms-2">
+                {stats.pending} awaiting approval
+              </Badge>
+            )}
           </p>
         </div>
         <Link to="/vendor/products/add">
@@ -305,6 +293,7 @@ function Products() {
               >
                 <option value="all">All Products</option>
                 <option value="published">Published</option>
+                <option value="pending">Pending Approval</option>
                 <option value="draft">Draft</option>
                 <option value="lowstock">Low Stock</option>
                 <option value="out">Out of Stock</option>
@@ -361,12 +350,15 @@ function Products() {
                       </Badge>
                     </td>
                     <td>
-                      <Form.Check
-                        type="switch"
-                        checked={product.published}
-                        onChange={() => handleTogglePublish(product)}
-                        label={product.published ? 'Live' : 'Draft'}
-                      />
+                      <Badge bg={
+                        product.status === 'published' ? 'success' :
+                          product.status === 'pending' ? 'warning' :
+                            product.status === 'rejected' ? 'danger' : 'secondary'
+                      } text={product.status === 'pending' ? 'dark' : undefined}>
+                        {product.status === 'published' ? 'Published' :
+                          product.status === 'pending' ? 'Pending approval' :
+                            product.status === 'rejected' ? 'Rejected' : 'Draft'}
+                      </Badge>
                     </td>
                     <td>
                       <div className="d-flex gap-2">
@@ -460,8 +452,14 @@ function Products() {
                     <tr>
                       <td><strong>Status:</strong></td>
                       <td>
-                        <Badge bg={selectedProduct.published ? 'success' : 'secondary'}>
-                          {selectedProduct.published ? 'Published' : 'Draft'}
+                        <Badge bg={
+                          selectedProduct.status === 'published' ? 'success' :
+                            selectedProduct.status === 'pending' ? 'warning' :
+                              selectedProduct.status === 'rejected' ? 'danger' : 'secondary'
+                        } text={selectedProduct.status === 'pending' ? 'dark' : undefined}>
+                          {selectedProduct.status === 'published' ? 'Published' :
+                            selectedProduct.status === 'pending' ? 'Pending approval' :
+                              selectedProduct.status === 'rejected' ? 'Rejected' : 'Draft'}
                         </Badge>
                       </td>
                     </tr>
