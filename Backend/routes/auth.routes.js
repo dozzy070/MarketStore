@@ -1,6 +1,6 @@
 // backend/routes/auth.routes.js
 import express from 'express';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import { body, validationResult } from 'express-validator';
@@ -35,11 +35,25 @@ const getLocationFromIp = async (ip) => {
   return 'Unknown Location';
 };
 
+const sendEmailWithoutBlocking = (emailPromise, context) => {
+  Promise.resolve(emailPromise)
+    .then(result => {
+      if (!result?.success) {
+        console.error(`${context}:`, result?.error || 'Email was not sent');
+      }
+    })
+    .catch(error => console.error(`${context}:`, error));
+};
+
 /* ================= REGISTER ================= */
 router.post('/register', [
   body('fullName').trim().notEmpty().withMessage('Full name is required'),
   body('email').isEmail().normalizeEmail().withMessage('Valid email is required'),
-  body('password').isString().isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+  body('password')
+    .isString()
+    .isLength({ min: 6 })
+    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{6,}$/)
+    .withMessage('Password must be at least 6 characters and include an uppercase letter, a lowercase letter, a number, and a symbol'),
   body('role').optional().isIn(['user', 'vendor'])
 ], async (req, res) => {
   let client;
@@ -64,23 +78,16 @@ router.post('/register', [
       storeDescription
     } = req.body;
 
-    client = await pool.connect();
-    await client.query('BEGIN');
-    transactionStarted = true;
-
     const normalizedEmail = email.trim().toLowerCase();
-    const existing = await client.query('SELECT id FROM users WHERE email = $1', [normalizedEmail]);
-    if (existing.rows.length > 0) {
-      await client.query('ROLLBACK');
-      transactionStarted = false;
-      return res.status(400).json({ success: false, message: 'User with this email already exists' });
-    }
-
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(password, salt);
+    const hashedPassword = await bcrypt.hash(password, 10);
 
     const isVendor = role === 'vendor';
     const verified = role === 'user';
+    client = await pool.connect();
+    if (isVendor) {
+      await client.query('BEGIN');
+      transactionStarted = true;
+    }
 
     const userResult = await client.query(
       `INSERT INTO users (
@@ -110,14 +117,12 @@ router.post('/register', [
       );
     }
 
-    await client.query('COMMIT');
-    transactionStarted = false;
-
-    try {
-      await sendWelcomeEmail(user);
-    } catch (emailErr) {
-      console.error('Registration welcome email failed:', emailErr);
+    if (transactionStarted) {
+      await client.query('COMMIT');
+      transactionStarted = false;
     }
+
+    sendEmailWithoutBlocking(sendWelcomeEmail(user), 'Registration welcome email failed');
 
     res.status(201).json({
       success: true,
@@ -199,7 +204,10 @@ router.post('/login', [
     // Login alert email (non‑blocking)
     const { ip, device } = getClientInfo(req);
     const location = await getLocationFromIp(ip);
-    sendLoginAlertEmail(user, ip, device, location).catch(err => console.error('Login alert error:', err));
+    sendEmailWithoutBlocking(
+      sendLoginAlertEmail(user, ip, device, location),
+      'Login alert email failed'
+    );
     // ────────────────────────────────────────────────────────────
 
     // Generate token
@@ -284,10 +292,10 @@ router.post('/forgot-password', [
       [resetToken, expiry, user.id]
     );
 
-    // ─── EMAIL SERVICE INTEGRATION ─────────────────────────────
-    // Send password reset email (await but catch errors)
-    await sendPasswordResetEmail(user, resetToken).catch(err => console.error('Reset email error:', err));
-    // ────────────────────────────────────────────────────────────
+    sendEmailWithoutBlocking(
+      sendPasswordResetEmail(user, resetToken),
+      'Password reset email failed'
+    );
 
     res.json({ success: true, message: 'If an account exists, a password reset link will be sent.' });
   } catch (error) {
@@ -301,7 +309,10 @@ router.post('/forgot-password', [
 /* ================= RESET PASSWORD ================= */
 router.post('/reset-password', [
   body('token').notEmpty().withMessage('Reset token is required'),
-  body('newPassword').isLength({ min: 8 }).withMessage('Password must be at least 8 characters')
+  body('newPassword')
+    .isLength({ min: 6 })
+    .matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{6,}$/)
+    .withMessage('Password must be at least 6 characters and include an uppercase letter, a lowercase letter, a number, and a symbol')
 ], async (req, res) => {
   let client;
   try {
@@ -324,8 +335,7 @@ router.post('/reset-password', [
     }
 
     const user = result.rows[0];
-    const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(newPassword, salt);
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
 
     await client.query(
       `UPDATE users SET password = $1, reset_token = NULL, reset_token_expiry = NULL, updated_at = NOW()
@@ -333,10 +343,10 @@ router.post('/reset-password', [
       [hashedPassword, user.id]
     );
 
-    // ─── EMAIL SERVICE INTEGRATION ─────────────────────────────
-    // Send password changed confirmation (non‑blocking)
-    sendPasswordChangedEmail(user).catch(err => console.error('Password changed email error:', err));
-    // ────────────────────────────────────────────────────────────
+    sendEmailWithoutBlocking(
+      sendPasswordChangedEmail(user),
+      'Password changed email failed'
+    );
 
     res.json({ success: true, message: 'Password reset successfully' });
   } catch (error) {
@@ -384,7 +394,10 @@ router.get('/google/callback', passport.authenticate('google', {
 
     const { ip, device } = getClientInfo(req);
     const location = await getLocationFromIp(ip);
-    sendLoginAlertEmail(user, ip, device, location).catch(err => console.error('OAuth login alert error:', err));
+    sendEmailWithoutBlocking(
+      sendLoginAlertEmail(user, ip, device, location),
+      'OAuth login alert email failed'
+    );
 
     const redirectUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/auth/google-callback#token=${encodeURIComponent(token)}`;
     res.redirect(redirectUrl);

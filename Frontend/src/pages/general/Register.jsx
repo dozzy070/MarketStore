@@ -21,6 +21,7 @@ import {
   FaGlobeAfrica
 } from 'react-icons/fa';
 import { authAPI } from '../../services/api';
+import { isPasswordValid, PASSWORD_POLICY_MESSAGE } from '../../services/passwordPolicy';
 import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 
@@ -356,8 +357,8 @@ function Register() {
       setError('Passwords do not match');
       return false;
     }
-    if (formData.password.length < 8) {
-      setError('Password must be at least 8 characters');
+    if (!isPasswordValid(formData.password)) {
+      setError(PASSWORD_POLICY_MESSAGE);
       return false;
     }
     if (!agreedToTerms) {
@@ -826,7 +827,9 @@ function Register() {
                                 <Form.Control
                                   type={showPassword ? 'text' : 'password'}
                                   name="password"
-                                  placeholder="Minimum 6 characters"
+                                  placeholder="6+ characters with mixed types"
+                                  minLength={6}
+                                  autoComplete="new-password"
                                   value={formData.password}
                                   onChange={handleChange}
                                   required
@@ -841,6 +844,7 @@ function Register() {
                                   {showPassword ? <FaEyeSlash /> : <FaEye />}
                                 </Button>
                               </InputGroup>
+                              <Form.Text className="text-muted">{PASSWORD_POLICY_MESSAGE}</Form.Text>
                             </Form.Group>
                           </Col>
                           <Col md={6}>

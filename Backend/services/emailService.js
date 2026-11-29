@@ -7,7 +7,7 @@ import dns from "dns";
 dns.setDefaultResultOrder("ipv4first");
 
 // Frontend URL
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
+const FRONTEND_URL = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
 console.log('FRONTEND_URL used in emails:', FRONTEND_URL);
 
 // =====================
@@ -294,17 +294,16 @@ const emailTemplates = {
 // Send Email Function
 // =====================
 export const sendEmail = async (to, subject, html) => {
-  console.log(`📧 sendEmail called: to=${to}, subject=${subject}`);
-
   try {
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-      console.log('⚠️ Email credentials not configured, skipping email');
-      return { success: true, messageId: 'skipped' };
+      const error = 'Email credentials are not configured';
+      console.error(`❌ ${error}; unable to send "${subject}"`);
+      return { success: false, error };
     }
 
     console.log('📤 Attempting to send email...');
     const info = await transporter.sendMail({
-      from: `"DoorMart" <${process.env.EMAIL_FROM}>`,
+      from: `"DoorMart" <${process.env.EMAIL_FROM || process.env.EMAIL_USER}>`,
       to,
       subject,
       html,
@@ -323,7 +322,6 @@ export const sendEmail = async (to, subject, html) => {
 // Exported Email Functions
 // =====================
 export const sendWelcomeEmail = async (user) => {
-  console.log('🔥🔥🔥 sendWelcomeEmail called for', user.email); // <-- added log
   const template = emailTemplates.welcome(user.full_name, user.email, user.role);
   return await sendEmail(user.email, template.subject, template.html);
 };

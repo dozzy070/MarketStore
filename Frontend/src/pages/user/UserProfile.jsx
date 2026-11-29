@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Row, Col, Card, Form, Button, Badge, Image } from 'react-bootstrap';
 import { 
   FaUser, 
@@ -16,7 +16,7 @@ import {
 } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import DashboardLayout from '../../components/DashboardLayout';
-import { userAPI, orderAPI, paymentAPI } from '../../services/api';
+import { userAPI, orderAPI, paymentAPI, reviewAPI } from '../../services/api';
 import toast from 'react-hot-toast';
 
 function UserProfile() {
@@ -51,7 +51,7 @@ function UserProfile() {
   });
 
   // Fetch all data silently (no loading spinner)
-  const fetchUserData = async () => {
+  const fetchUserData = useCallback(async () => {
     setProfileError(false);
 
     let profileData = null;
@@ -96,19 +96,17 @@ function UserProfile() {
       console.error('Failed to fetch wishlist:', err);
     }
 
-    // 4. Fetch reviews count (only if method exists)
-    if (typeof userAPI.getReviews === 'function') {
-      try {
-        const response = await userAPI.getReviews();
-        if (response.data) {
-          const reviewsData = response.data;
-          if (Array.isArray(reviewsData)) reviewsCount = reviewsData.length;
-          else if (reviewsData.data && Array.isArray(reviewsData.data)) reviewsCount = reviewsData.data.length;
-          else if (reviewsData.reviews && Array.isArray(reviewsData.reviews)) reviewsCount = reviewsData.reviews.length;
-        }
-      } catch (err) {
-        console.error('Failed to fetch reviews:', err);
+    // 4. Fetch reviews count
+    try {
+      const response = await reviewAPI.getReviews({ user_id: user?.id });
+      if (response.data) {
+        const reviewsData = response.data;
+        if (Array.isArray(reviewsData)) reviewsCount = reviewsData.length;
+        else if (reviewsData.data && Array.isArray(reviewsData.data)) reviewsCount = reviewsData.data.length;
+        else if (reviewsData.reviews && Array.isArray(reviewsData.reviews)) reviewsCount = reviewsData.reviews.length;
       }
+    } catch (err) {
+      console.error('Failed to fetch reviews:', err);
     }
 
     // 5. Fetch payments
@@ -147,11 +145,11 @@ function UserProfile() {
       reviews: reviewsCount,
       totalSpent
     });
-  };
+  }, [user]);
 
   useEffect(() => {
     fetchUserData();
-  }, []);
+  }, [fetchUserData]);
 
   const handleChange = (e) => {
     setFormData({

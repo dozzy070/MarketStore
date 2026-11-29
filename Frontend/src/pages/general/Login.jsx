@@ -23,6 +23,7 @@ import { useAuth } from '../../context/AuthContext';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
 import GoogleLoginButton from '../../components/GoogleLoginButton';
+import { isPasswordValid, PASSWORD_POLICY_MESSAGE } from '../../services/passwordPolicy';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -149,8 +150,8 @@ function Login() {
       return;
     }
 
-    if (newPassword.length < 8) {
-      toast.error('Password must be at least 8 characters');
+    if (!isPasswordValid(newPassword)) {
+      toast.error(PASSWORD_POLICY_MESSAGE);
       return;
     }
 
@@ -547,6 +548,8 @@ function Login() {
                     placeholder="Enter new password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
+                    minLength={6}
+                    autoComplete="new-password"
                     required
                     disabled={resetPasswordLoading}
                     className="border-0 py-3"
@@ -560,6 +563,7 @@ function Login() {
                     {showNewPassword ? <FaEyeSlash /> : <FaEye />}
                   </Button>
                 </InputGroup>
+                <Form.Text className="text-muted">{PASSWORD_POLICY_MESSAGE}</Form.Text>
               </Form.Group>
 
               <Form.Group className="mb-4">

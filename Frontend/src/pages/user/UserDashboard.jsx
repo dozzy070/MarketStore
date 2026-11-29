@@ -26,7 +26,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import DashboardLayout from '../../components/DashboardLayout';
-import { userAPI, orderAPI, paymentAPI, productAPI } from '../../services/api'; // added productAPI
+import { userAPI, orderAPI, paymentAPI, productAPI, reviewAPI } from '../../services/api';
 import PaymentModal from '../../components/PaymentModal';
 import toast from 'react-hot-toast';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
@@ -79,7 +79,7 @@ function UserDashboard() {
         orderAPI.getOrders(),
         paymentAPI.getPaymentHistory(),
         userAPI.getWishlist(),
-        userAPI.getReviews(),        // assumes you have a getReviews endpoint
+        reviewAPI.getReviews({ user_id: user?.id }),
         productAPI.getProducts()
       ]);
 

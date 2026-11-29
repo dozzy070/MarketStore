@@ -76,8 +76,15 @@ class NotificationService {
       const response = await api.get('/notifications');
       
       if (response.data) {
-        this.notifications = Array.isArray(response.data) ? response.data : (response.data.data || []);
-        this.unreadCount = this.notifications.filter(n => !n.read).length;
+        const notifications = Array.isArray(response.data)
+          ? response.data
+          : (response.data.notifications || response.data.data || []);
+        this.notifications = notifications.map(notification => ({
+          ...notification,
+          read: notification.read ?? notification.is_read
+        }));
+        this.unreadCount = response.data.unreadCount ??
+          this.notifications.filter(notification => !notification.read).length;
         this.notifyListeners();
       }
       return this.notifications;
@@ -93,7 +100,7 @@ class NotificationService {
 
     try {
       const api = this.getApi();
-      await api.put(`/notifications/${notificationId}/read`);
+      await api.patch(`/notifications/${notificationId}/read`);
       
       const notification = this.notifications.find(n => n.id === notificationId);
       if (notification && !notification.read) {
@@ -114,7 +121,7 @@ class NotificationService {
 
     try {
       const api = this.getApi();
-      await api.put('/notifications/read-all');
+      await api.patch('/notifications/read-all');
       
       this.notifications.forEach(n => { n.read = true; });
       this.unreadCount = 0;

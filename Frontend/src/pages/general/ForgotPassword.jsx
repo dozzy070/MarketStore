@@ -9,8 +9,11 @@ import {
   FaArrowLeft,
   FaEnvelopeOpenText
 } from 'react-icons/fa';
+// motion is referenced in JSX; the base no-unused-vars rule doesn't detect JSX member expressions.
+// eslint-disable-next-line no-unused-vars
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
+import { authAPI } from '../../services/api';
 
 function ForgotPassword() {
   const [email, setEmail] = useState('');
@@ -24,23 +27,12 @@ function ForgotPassword() {
     setError('');
     
     try {
-      const response = await fetch('http://localhost:5000/api/auth/forgot-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
-      });
-      
-      const data = await response.json();
-      
-      if (response.ok) {
-        setSent(true);
-        toast.success('Reset email sent! Check your inbox.');
-      } else {
-        setError(data.message || 'Failed to send reset email');
-      }
+      await authAPI.forgotPassword(email);
+      setSent(true);
+      toast.success('If an account exists, reset instructions will be sent.');
     } catch (err) {
-      setError('Network error. Please try again.');
-      toast.error('Network error. Please try again.');
+      setError(err.response?.data?.message || 'Unable to request a password reset. Please try again.');
+      toast.error('Unable to request a password reset. Please try again.');
     } finally {
       setLoading(false);
     }

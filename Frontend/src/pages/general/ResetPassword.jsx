@@ -12,8 +12,12 @@ import {
   FaKey,
   FaArrowLeft
 } from 'react-icons/fa';
+// motion is referenced in JSX; the base no-unused-vars rule doesn't detect JSX member expressions.
+// eslint-disable-next-line no-unused-vars
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
+import { authAPI } from '../../services/api';
+import { isPasswordValid, PASSWORD_POLICY_MESSAGE } from '../../services/passwordPolicy';
 
 function ResetPassword() {
   const [searchParams] = useSearchParams();
@@ -50,8 +54,8 @@ function ResetPassword() {
       return;
     }
     
-    if (newPassword.length < 8) {
-      setError('Password must be at least 8 characters');
+    if (!isPasswordValid(newPassword)) {
+      setError(PASSWORD_POLICY_MESSAGE);
       return;
     }
     
@@ -59,30 +63,16 @@ function ResetPassword() {
     setError('');
     
     try {
-      const response = await fetch('http://localhost:5000/api/auth/reset-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          token, 
-          newPassword 
-        })
-      });
-      
-      const data = await response.json();
-      
-      if (response.ok) {
-        setSuccess(true);
-        toast.success('Password reset successfully! Please login with your new password.');
-        setTimeout(() => {
-          navigate('/login');
-        }, 3000);
-      } else {
-        setError(data.message || 'Failed to reset password');
-        toast.error(data.message || 'Failed to reset password');
-      }
+      await authAPI.resetPassword(token, newPassword);
+      setSuccess(true);
+      toast.success('Password reset successfully! Please login with your new password.');
+      setTimeout(() => {
+        navigate('/login');
+      }, 3000);
     } catch (err) {
-      setError('Network error. Please try again.');
-      toast.error('Network error. Please try again.');
+      const message = err.response?.data?.message || 'Unable to reset your password. Please try again.';
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -198,7 +188,7 @@ function ResetPassword() {
                           </Button>
                         </InputGroup>
                         <Form.Text className="text-muted">
-                          Password must be at least 8 characters
+                          {PASSWORD_POLICY_MESSAGE}
                         </Form.Text>
                       </Form.Group>
 

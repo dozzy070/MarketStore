@@ -55,6 +55,8 @@ export const authAPI = {
   register: (userData) => api.post('/auth/register', userData),
   verify: () => api.get('/auth/verify'),
   checkEmail: (email) => api.post('/auth/check-email', { email }),
+  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+  resetPassword: (token, newPassword) => api.post('/auth/reset-password', { token, newPassword }),
 };
 
 // User API
